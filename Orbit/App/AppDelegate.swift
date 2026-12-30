@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var session: Session?
     private var runner: MoonRunner?
     private var relauncher: Relauncher?
+    private let crashLog = CrashLog(folder: Folders.standard.logs,
+                                    reports: URL.libraryDirectory.appending(path: "Logs/DiagnosticReports"))
     private lazy var log = EventLog { [weak self] in self?.session?.append($0) }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -57,7 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func start(_ reason: LaunchReason) {
         let info = Bundle.main.infoDictionary
-        log.write("Opened: \(reason.rawValue), Orbit \(info?["CFBundleShortVersionString"] ?? "") (\(info?["CFBundleVersion"] ?? ""))")
+        let version = "\(info?["CFBundleShortVersionString"] ?? "") (\(info?["CFBundleVersion"] ?? ""))"
+        log.write("Opened: \(reason.rawValue), Orbit \(version)")
         watchForCrashes(reason)
 
         let runner = MoonRunner(dataFolder: folders.data) { [log] in log.write($0, source: $1) }
@@ -67,11 +70,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.runner = runner
 
         let store = MoonStore(folders: folders)
+        let logFile = lastRun.flatMap { writeLog(of: $0, store: store, orbit: version) }
         attempt("Apply new versions") { try store.applyNextVersions() }
         if let lastRun { recover(from: lastRun, store: store, runner: runner) }
         for record in store.records where record.isOn && recovery?.turnOff.contains(record.id) != true {
             guard let url = store.bundleURL(for: record) else { continue }
             attempt("Start \(record.id) \(record.version)") { try runner.start(url) }
+        }
+        if let logFile, let lastRun, lastRun.end == .crash {
+            Task { await crashLog.attachReport(to: logFile, since: lastRun.started) }
+        }
+    }
+
+    private func writeLog(of run: LastRun, store: MoonStore, orbit: String) -> URL? {
+        let moons = store.records.map { record in
+            let info = store.bundleURL(for: record).flatMap { Bundle(url: $0) }.flatMap { try? MoonInfo(bundle: $0) }
+            return (name: info?.name ?? record.id, record: record)
+        }
+        do {
+            return try crashLog.write(run, moons: moons, orbit: orbit, now: .now)
+        } catch {
+            log.problem("Log file: \(error)")
+            return nil
         }
     }
 
