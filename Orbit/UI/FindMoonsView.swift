@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct FindMoonsView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let model: OrbitModel
 
     var body: some View {
@@ -36,7 +38,7 @@ struct FindMoonsView: View {
             }
             .background(Color.orbitGroup)
             .clipShape(.rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.orbitSeparator))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(colorScheme == .light ? Color.orbitSeparator : .clear))
             .padding([.horizontal, .bottom], 12)
         }
         .padding(.top, HeaderView<EmptyView>.height)

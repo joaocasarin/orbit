@@ -1,20 +1,11 @@
 import SwiftUI
 
 struct MessageView: View {
-    private let icon: Image?
-    private let title: String
-    private let text, button: String?
-    private let isProminent: Bool
-    private let action: () -> Void
-
-    init(icon: Image?, title: String, text: String?, button: String?, isProminent: Bool, action: @escaping () -> Void) {
-        self.icon = icon
-        self.title = title
-        self.text = text
-        self.button = button
-        self.isProminent = isProminent
-        self.action = action
-    }
+    let icon: Image?
+    let title: String
+    let text, button: String?
+    let isProminent: Bool
+    let action: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
