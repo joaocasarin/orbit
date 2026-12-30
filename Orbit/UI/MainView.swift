@@ -97,6 +97,7 @@ struct MainView: View {
                     .padding(3)
                     .background(Color.orbitWindow, in: .circle)
                     .offset(x: 52 * cos(.pi / 4), y: -52 * sin(.pi / 4))
+                    .allowsHitTesting(false)
             }
         }
     }
