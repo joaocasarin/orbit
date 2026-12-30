@@ -53,9 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         relauncher?.stop()
+        log.write("Quitting")
         runner?.stopAll()
         freezeWatch?.stop()
-        log.write("Quitting")
         session?.close()
     }
 
