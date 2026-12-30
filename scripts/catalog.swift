@@ -5,7 +5,7 @@ import ImageIO
 struct CatalogMoon: Codable {
     let id, name, summary, version, minimumOrbit: String
     let icon: Data
-    let download: URL
+    let repository: URL
     let sha256: String
 }
 
@@ -22,7 +22,7 @@ func makeKey(at path: String) throws {
     print(key.publicKey.rawRepresentation.base64EncodedString())
 }
 
-func read(_ zip: URL, from base: URL) throws -> CatalogMoon {
+func read(_ zip: URL, from repository: URL) throws -> CatalogMoon {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
     let ditto = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", zip.path, folder.path])
@@ -64,29 +64,36 @@ func read(_ zip: URL, from base: URL) throws -> CatalogMoon {
     let version = #/[0-9]+(?:\.[0-9]+)*/#.regex
     let numbers = "must be numbers and dots"
 
+    let id = try value("CFBundleIdentifier", matching: #/com\.joaocasarin\.orbit\.[A-Za-z0-9-]+/#.regex,
+                       "must be com.joaocasarin.orbit.<name>")
+    let file = "\(id.split(separator: ".").last ?? "").zip"
+    guard zip.lastPathComponent == file else { throw Failure("\(zip.lastPathComponent): must be named \(file)") }
+
     return CatalogMoon(
-        id: try value("CFBundleIdentifier", matching: #/com\.joaocasarin\.orbit\.[A-Za-z0-9-]+/#.regex,
-                      "must be com.joaocasarin.orbit.<name>"),
+        id: id,
         name: try value("CFBundleDisplayName"),
         summary: try value("OrbitSummary"),
         version: try value("CFBundleShortVersionString", matching: version, numbers),
         minimumOrbit: try value("OrbitMinimumVersion", matching: version, numbers),
         icon: icon,
-        download: base.appending(path: zip.lastPathComponent),
+        repository: repository,
         sha256: SHA256.hash(data: try Data(contentsOf: zip)).map { String(format: "%02x", $0) }.joined()
     )
 }
 
-func sign(with keyPath: String, to output: String, base: String, zips: [String]) throws {
+func sign(with keyPath: String, to output: String, moons sources: [String]) throws {
     guard let raw = Data(base64Encoded: try String(contentsOfFile: keyPath, encoding: .utf8)),
           let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: raw) else {
         throw Failure("\(keyPath) is not a private key")
     }
-    guard let base = URL(string: base),
-          base.scheme == "https" || base.scheme == "http" && base.host() == "localhost" else {
-        throw Failure("\(base) must be https, or http on localhost")
+    let moons = try stride(from: 0, to: sources.count, by: 2).map { index in
+        let address = sources[index]
+        guard let repository = URL(string: address), repository.host()?.isEmpty == false,
+              repository.scheme == "https" || repository.scheme == "http" && repository.host() == "localhost" else {
+            throw Failure("\(address) must be https, or http on localhost")
+        }
+        return try read(URL(filePath: sources[index + 1]), from: repository)
     }
-    let moons = try zips.map { try read(URL(filePath: $0), from: base) }
     let payload = try JSONEncoder().encode(["moons": moons])
     try JSONEncoder().encode(["payload": payload, "signature": key.signature(for: payload)])
         .write(to: URL(filePath: output), options: .atomic)
@@ -98,12 +105,12 @@ do {
     switch arguments.first {
     case "key" where arguments.count == 2:
         try makeKey(at: arguments[1])
-    case "sign" where arguments.count >= 5:
-        try sign(with: arguments[1], to: arguments[2], base: arguments[3], zips: Array(arguments.dropFirst(4)))
+    case "sign" where arguments.count >= 5 && arguments.count % 2 == 1:
+        try sign(with: arguments[1], to: arguments[2], moons: Array(arguments.dropFirst(3)))
     default:
         throw Failure("""
         Usage: catalog.swift key <file>
-               catalog.swift sign <key file> <output> <base URL> <zip>...
+               catalog.swift sign <key file> <output> (<repository> <zip>)...
         """)
     }
 } catch {

@@ -8,7 +8,7 @@ let signingKey = Curve25519.Signing.PrivateKey()
 func entry(_ name: String, _ changes: [String: Any] = [:]) -> [String: Any] {
     [
         "id": "com.joaocasarin.orbit.\(name)", "name": name, "summary": "Does \(name)", "version": "0.0.1",
-        "minimumOrbit": "0.0.1", "icon": "aWNvbg==", "download": "https://example.com/\(name).zip", "sha256": "00",
+        "minimumOrbit": "0.0.1", "icon": "aWNvbg==", "repository": "https://example.com/\(name)", "sha256": "00",
     ].merging(changes) { $1 }
 }
 
@@ -60,12 +60,21 @@ struct CatalogTests {
     @Test func unsafeOrRepeatedMoonsAreDropped() throws {
         let catalog = try open(signed(["moons": [
             entry("a", ["id": "com.joaocasarin.orbit.../a"]),
-            entry("b", ["download": "http://example.com/b.zip"]),
-            entry("c", ["download": "file:///tmp/c.zip"]),
-            entry("d", ["download": "http://localhost:8787/d.zip"]),
+            entry("b", ["repository": "http://example.com/b"]),
+            entry("c", ["repository": "file:///tmp/c"]),
+            entry("e", ["repository": "https:"]),
+            entry("f", ["repository": "https:///f"]),
+            entry("g", ["repository": NSNull()]),
+            entry("d", ["repository": "http://localhost:8787/d"]),
             entry("d", ["name": "again"]),
         ]]))
         #expect(catalog.moons.map(\.name) == ["d"])
+    }
+
+    @Test func theDownloadComesFromTheRepository() throws {
+        let moon = try #require(try open(signed(["moons": [entry("a", ["version": "0.0.2"])]])).moons.first)
+        #expect(moon.repository.absoluteString == "https://example.com/a")
+        #expect(moon.download.absoluteString == "https://example.com/a/releases/download/v0.0.2/a.zip")
     }
 
     @Test func unknownFieldsAreIgnored() throws {

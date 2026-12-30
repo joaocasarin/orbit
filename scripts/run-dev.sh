@@ -40,10 +40,14 @@ rm -rf "$work/Counter.moon"
 ditto "$products/Counter.moon" "$work/Counter.moon"
 plutil -replace CFBundleShortVersionString -string "$version" "$work/Counter.moon/Contents/Info.plist"
 codesign --force --sign - "$work/Counter.moon"
-ditto -c -k --keepParent "$work/Counter.moon" "$site/Counter.zip"
-ditto -c -k --keepParent "$products/Trouble.moon" "$site/Trouble.zip"
-swift "$root/scripts/catalog.swift" sign "$key" "$site/catalog.json" http://localhost:8787/ \
-    "$site/Counter.zip" "$site/Trouble.zip"
+counter=$site/counter/releases/download/v$version
+trouble=$site/trouble/releases/download/v0.0.1
+mkdir -p "$counter" "$trouble"
+ditto -c -k --keepParent "$work/Counter.moon" "$counter/counter.zip"
+ditto -c -k --keepParent "$products/Trouble.moon" "$trouble/trouble.zip"
+swift "$root/scripts/catalog.swift" sign "$key" "$site/catalog.json" \
+    http://localhost:8787/counter "$counter/counter.zip" \
+    http://localhost:8787/trouble "$trouble/trouble.zip"
 
 check_no_orbit
 python3 -m http.server 8787 --bind 127.0.0.1 --directory "$site" >"$work/server.log" 2>&1 &

@@ -5,8 +5,12 @@ struct CatalogMoon: Codable, Identifiable, Equatable {
     let id, name, summary: String
     let version, minimumOrbit: AppVersion
     let icon: Data
-    let download: URL
+    let repository: URL
     let sha256: String
+
+    var download: URL {
+        repository.appending(path: "releases/download/v\(version)/\(id.split(separator: ".").last ?? "").zip")
+    }
 }
 
 enum CatalogError: Error {
@@ -31,8 +35,9 @@ struct Catalog: Equatable {
 
         var ids: Set<String> = []
         moons = payload.moons.compactMap(\.moon).filter { moon in
-            let url = moon.download
-            let isSafe = url.scheme == "https" || url.scheme == "http" && url.host() == "localhost"
+            let url = moon.repository
+            let isWeb = url.scheme == "https" || url.scheme == "http" && url.host() == "localhost"
+            let isSafe = isWeb && url.host()?.isEmpty == false
             return isSafe && MoonInfo.isValidID(moon.id) && ids.insert(moon.id).inserted
         }
     }

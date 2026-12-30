@@ -52,7 +52,7 @@ extension DownloadTests {
             async let first: Void = model.download(counter)
             async let second: Void = model.download(counter)
             _ = await (first, second)
-            #expect(requests("/Counter-0.0.1.zip") == 1)
+            #expect(requests("/counter/releases/download/v0.0.1/counter.zip") == 1)
             #expect(model.moons.map(\.id) == [counter])
         }
 
@@ -73,7 +73,7 @@ extension DownloadTests {
             let model = makeModel()
             await model.look(quietly: false)
             let download = Task { await model.download(counter) }
-            while requests("/Counter-0.0.1.zip") == 0 { try await Task.sleep(for: .milliseconds(20)) }
+            while requests("/counter/releases/download/v0.0.1/counter.zip") == 0 { try await Task.sleep(for: .milliseconds(20)) }
             model.remove(counter, deletingData: false)
             await download.value
             try await Task.sleep(for: .milliseconds(200))
@@ -102,7 +102,7 @@ extension DownloadTests {
             try serve([("Counter", "0.0.1")])
             let model = makeModel()
             await model.look(quietly: false)
-            answer("/Counter-0.0.1.zip", .init(error: .cancelled))
+            answer("/counter/releases/download/v0.0.1/counter.zip", .init(error: .cancelled))
             await model.download(counter)
             #expect(try model.rowState(listed(counter, in: model)) == .available)
         }
@@ -112,7 +112,7 @@ extension DownloadTests {
             let model = makeModel()
             await model.look(quietly: false)
             await model.download(counter)
-            #expect(requests("/Counter-0.0.1.zip") == 0)
+            #expect(requests("/counter/releases/download/v0.0.1/counter.zip") == 0)
             #expect(model.moons.isEmpty)
         }
 
@@ -247,7 +247,7 @@ extension DownloadTests {
             try serve([("Counter", "0.0.1")], query: "?token=secret")
             let model = makeModel()
             await model.look(quietly: false)
-            answer("/Counter-0.0.1.zip", .init(error: .timedOut))
+            answer("/counter/releases/download/v0.0.1/counter.zip", .init(error: .timedOut))
             await model.download(counter)
             #expect(try model.rowState(listed(counter, in: model)) == .failed)
             #expect(lines.all.contains { $0.contains("\(counter) 0.0.1") })
@@ -258,7 +258,7 @@ extension DownloadTests {
             try serve([("Counter", "0.0.1")])
             let model = makeModel()
             await model.look(quietly: false)
-            answer("/Counter-0.0.1.zip", .init(status: 500))
+            answer("/counter/releases/download/v0.0.1/counter.zip", .init(status: 500))
             await model.download(counter)
             #expect(try model.rowState(listed(counter, in: model)) == .failed)
             try serve([("Counter", "0.0.1")], needing: "0.2.0")
@@ -430,9 +430,9 @@ extension DownloadTests {
             let entries = try moons.map { name, version in
                 let moon = version == "0.0.1" ? sample(name) : try copy(name, version)
                 let zip = try Data(contentsOf: archive(of: sending ?? moon))
-                answer("/\(name)-\(version).zip", .init(chunks: [zip], hangs: hanging))
+                answer("/\(name.lowercased())/releases/download/v\(version)/\(name.lowercased()).zip", .init(chunks: [zip], hangs: hanging))
                 return entry(name.lowercased(), [
-                    "version": version, "minimumOrbit": needing, "download": "https://\(host)/\(name)-\(version).zip\(query)",
+                    "version": version, "minimumOrbit": needing, "repository": "https://\(host)/\(name.lowercased())\(query)",
                     "sha256": SHA256.hash(data: zip).map { String(format: "%02x", $0) }.joined(),
                 ])
             }
