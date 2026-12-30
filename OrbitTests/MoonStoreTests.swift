@@ -146,6 +146,7 @@ import Testing
     }
 
     @Test func aCleanStartWritesNothing() throws {
+        #expect(store.problem == nil)
         try store.applyNextVersions()
         #expect(!FileManager.default.fileExists(atPath: folders.support.path))
     }
@@ -154,8 +155,11 @@ import Testing
         try install("Counter", counter, old)
         try FileManager.default.removeItem(at: folders.list)
         let expected = [MoonRecord(id: counter, version: old, nextVersion: nil, isOn: false)]
+        let recovered = MoonStore(folders: folders)
+        #expect(recovered.records == expected)
+        #expect(recovered.problem != nil)
         #expect(MoonStore(folders: folders).records == expected)
-        #expect(MoonStore(folders: folders).records == expected)
+        #expect(MoonStore(folders: folders).problem == nil)
     }
 
     @Test func aRemoveThatCannotBeSavedChangesNothing() throws {
@@ -234,9 +238,18 @@ import Testing
             MoonRecord(id: counter, version: new, nextVersion: nil, isOn: false),
             MoonRecord(id: trouble, version: old, nextVersion: nil, isOn: false),
         ]
+        let recovered = MoonStore(folders: folders)
+        #expect(recovered.records == expected)
+        #expect(recovered.problem != nil)
         #expect(MoonStore(folders: folders).records == expected)
-        #expect(MoonStore(folders: folders).records == expected)
+        #expect(MoonStore(folders: folders).problem == nil)
         #expect(try String(contentsOf: folders.support.appending(path: "moons.damaged.json"), encoding: .utf8) == "{")
+    }
+
+    @Test func aDamagedListWithoutMoonsIsStillAProblem() throws {
+        try FileManager.default.createDirectory(at: folders.support, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: folders.list)
+        #expect(MoonStore(folders: folders).problem != nil)
     }
 
     private var staging: URL { folders.support.appending(path: "Staging") }

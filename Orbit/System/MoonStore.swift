@@ -2,6 +2,7 @@ import Foundation
 
 final class MoonStore {
     private(set) var records: [MoonRecord] = []
+    private(set) var problem: String?
 
     private let folders: Folders
     private let files = FileManager.default
@@ -136,7 +137,8 @@ final class MoonStore {
 
     private func recover() {
         let backup = folders.support.appending(path: "moons.damaged.json")
-        if files.fileExists(atPath: folders.list.path) { try? files.removeItem(at: backup) }
+        let damaged = files.fileExists(atPath: folders.list.path)
+        if damaged { try? files.removeItem(at: backup) }
         try? files.moveItem(at: folders.list, to: backup)
         let found = ((try? files.contentsOfDirectory(atPath: folders.moons.path)) ?? []).sorted().compactMap { id in
             ((try? files.contentsOfDirectory(atPath: folders.moons.appending(path: id).path)) ?? [])
@@ -146,6 +148,7 @@ final class MoonStore {
                 .max { $0.version < $1.version }
         }
         records = found
+        if damaged || !found.isEmpty { problem = "The list of moons was damaged or lost, so every moon is off" }
         if !found.isEmpty, !files.fileExists(atPath: folders.list.path) { try? save(found) }
     }
 }

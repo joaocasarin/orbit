@@ -91,6 +91,7 @@ nonisolated extension Logger {
         }
 
         let store = MoonStore(folders: folders)
+        if let problem = store.problem { log.problem(problem) }
         let logFile = lastRun.flatMap { writeLog(of: $0, store: store, orbit: version) }
         attempt("Apply new versions") { try store.applyNextVersions() }
         if let lastRun { recover(from: lastRun, store: store, runner: runner) }
