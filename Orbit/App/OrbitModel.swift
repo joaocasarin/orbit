@@ -83,6 +83,7 @@ enum CatalogState: Equatable {
         let task = looking ?? Task {
             do {
                 catalog = .loaded(try await client.fetch())
+                downloads = downloads.filter { $0.value != .failed }
                 if screen == .find { markSeen() }
                 refresh()
             } catch {
@@ -196,7 +197,9 @@ enum CatalogState: Equatable {
                 downloads[moon.id] = nil
             } else {
                 downloads[moon.id] = .failed
-                log.problem("\(error is MoonError ? "Failed check" : "Download") \(name): \(error)")
+                if !(error is URLError) {
+                    log.problem("\(error is MoonError ? "Failed check" : "Download") \(name): \(error)")
+                }
             }
         }
         tasks[moon.id] = nil
@@ -262,8 +265,8 @@ enum CatalogState: Equatable {
         moons = store.records.map(moon)
         let seen = seen
         hasNews = listed.contains { moon in
-            !seen.contains(seenKey(moon))
-                && record(moon.id).map { moon.version > $0.nextVersion ?? $0.version } ?? true
+            guard let record = record(moon.id) else { return !seen.contains { $0.hasPrefix("\(moon.id)@") } }
+            return moon.version > record.nextVersion ?? record.version && !seen.contains(seenKey(moon))
         }
         let ready = waiting.filter { dismissed[$0.record.id] != $0.version }
         if let problem {

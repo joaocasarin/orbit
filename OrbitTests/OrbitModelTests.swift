@@ -231,6 +231,40 @@ private final class Lines {
         #expect(model.hasNews)
     }
 
+    @Test func aMoonSeenAndNotWantedDoesNotBringTheMarkBack() async throws {
+        try serve([("Counter", "0.0.1")])
+        let model = makeModel()
+        model.openFind()
+        await model.look(quietly: true)
+        model.screen = .main
+        try serve([("Counter", "0.0.2")])
+        await model.look(quietly: true)
+        #expect(!model.hasNews)
+    }
+
+    @Test func aFailedDownloadKeepsItsAddressOutOfTheLog() async throws {
+        try serve([("Counter", "0.0.1")], query: "?token=secret")
+        let model = makeModel()
+        await model.look(quietly: false)
+        answer("/Counter-0.0.1.zip", .init(error: .timedOut))
+        await model.download(counter)
+        #expect(try model.rowState(listed(counter, in: model)) == .failed)
+        #expect(lines.all.contains { $0.contains("\(counter) 0.0.1") })
+        #expect(!lines.all.joined().contains("secret"))
+    }
+
+    @Test func aNewCatalogClearsAFailedDownload() async throws {
+        try serve([("Counter", "0.0.1")])
+        let model = makeModel()
+        await model.look(quietly: false)
+        answer("/Counter-0.0.1.zip", .init(status: 500))
+        await model.download(counter)
+        #expect(try model.rowState(listed(counter, in: model)) == .failed)
+        try serve([("Counter", "0.0.1")], needing: "0.2.0")
+        await model.look(quietly: true)
+        #expect(try model.rowState(listed(counter, in: model)) == .requiresOrbit(AppVersion("0.2.0")!, for: nil))
+    }
+
     @Test func aQuietFailureChangesNothing() async throws {
         let model = makeModel()
         answer("/catalog.json", .init(error: .notConnectedToInternet))
@@ -325,7 +359,7 @@ private final class Lines {
         runners.append(runner)
         let client = CatalogClient(
             url: URL(string: "https://\(host)/catalog.json")!, key: signingKey.publicKey.rawRepresentation,
-            session: Stub.session(), log: EventLog { _ in }
+            session: Stub.session(), log: log
         )
         return OrbitModel(
             store: MoonStore(folders: folders), runner: runner, client: client, log: log,
@@ -342,14 +376,15 @@ private final class Lines {
     }
 
     private func serve(
-        _ moons: [(name: String, version: String)], needing: String = "0.0.1", sending: URL? = nil, hanging: Bool = false
+        _ moons: [(name: String, version: String)], needing: String = "0.0.1", sending: URL? = nil, hanging: Bool = false,
+        query: String = ""
     ) throws {
         let entries = try moons.map { name, version in
             let moon = version == "0.0.1" ? sample(name) : try copy(name, version)
             let zip = try Data(contentsOf: archive(of: sending ?? moon))
             answer("/\(name)-\(version).zip", .init(chunks: [zip], hangs: hanging))
             return entry(name.lowercased(), [
-                "version": version, "minimumOrbit": needing, "download": "https://\(host)/\(name)-\(version).zip",
+                "version": version, "minimumOrbit": needing, "download": "https://\(host)/\(name)-\(version).zip\(query)",
                 "sha256": SHA256.hash(data: zip).map { String(format: "%02x", $0) }.joined(),
             ])
         }

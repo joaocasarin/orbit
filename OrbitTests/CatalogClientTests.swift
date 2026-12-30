@@ -32,7 +32,8 @@ nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         Self.requests.withLock { $0.append(address) }
         let answer = Self.answers.withLock { $0[address] ?? $0[host] } ?? Answer(status: 404)
         if let error = answer.error {
-            client?.urlProtocol(self, didFailWithError: URLError(error))
+            let failing = [NSURLErrorFailingURLStringErrorKey: request.url!.absoluteString]
+            client?.urlProtocol(self, didFailWithError: URLError(error, userInfo: failing))
             return
         }
         let size = answer.chunks.reduce(0) { $0 + $1.count }
