@@ -48,6 +48,35 @@ final class SessionTests {
         #expect(lastRun?.stack?.contains("Binary Images") == false)
     }
 
+    @Test func theBusiestPathNamesTheMoon() throws {
+        session.loaded("a", 100..<200)
+        session.loaded("b", 300..<400)
+        try freeze("""
+            Call graph:
+                759 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)
+                + 759 main  (in Orbit) + 96  [0x32]
+                +   737 loop()  (in Counter) + 20  [0x96]
+                +   ! 737 work()  (in Counter) + 24,32  [0x97,0x98]
+                +   !   : 700 spin()  (in Counter) + 8  [0x99]
+                +   !   : | 700 usleep  (in libsystem_c.dylib) + 68  [0x1000]
+                +   22 loop()  (in Counter) + 24  [0x9a]
+                +     22 post()  (in Orbit) + 20  [0x33]
+                +       22 observe()  (in Trouble) + 24  [0x15e]
+
+            Binary Images:
+            """)
+        #expect(lastRun?.suspect == "a")
+    }
+
+    @Test func aCrashDoesNotShowAnEarlierFreeze() throws {
+        session.loaded("b", 300..<400)
+        try freeze(sample)
+        try crash([50])
+        #expect(lastRun?.end == .crash)
+        #expect(lastRun?.suspect == nil)
+        #expect(lastRun?.stack == nil)
+    }
+
     @Test func aMoonInAnotherThreadIsNotTheSuspect() throws {
         session.loaded("a", 100..<200)
         try freeze(sample)

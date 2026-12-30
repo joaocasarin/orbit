@@ -26,11 +26,11 @@ final class Session {
         guard let date = modified("crash") ?? modified("frozen") ?? (busy == nil ? nil : modified("busy"))
         else { return nil }
         let images = text("images", in: folder)
-        let stack = callGraph(in: folder)
-        let found = if let crash { moon(at: crash, images: images) } else { stack.flatMap { moon(in: $0, images: images) } }
+        let stack = crash == nil ? callGraph(in: folder) : nil
         return LastRun(
             end: crash != nil ? .crash : .freeze,
-            suspect: found ?? busy?.id,
+            suspect: crash.flatMap { moon(at: $0, images: images) }
+                ?? stack.flatMap { moon(in: $0, images: images) } ?? busy?.id,
             failedCleanUp: busy?.action == "cleanUp" ? busy?.id : nil,
             date: date,
             events: text("events.log", in: folder),
@@ -61,8 +61,14 @@ final class Session {
     private nonisolated static func moon(in stack: String, images: String) -> String? {
         let moons = moons(in: images)
         let lines = stack.split(separator: "\n").drop { !$0.contains(" Thread_") }
-        let mainThread = lines.prefix(1) + lines.dropFirst().prefix { !$0.contains(" Thread_") }
-        return mainThread.reversed().lazy.compactMap { line -> String? in
+        // sample prints the busiest branch first, so only the first path goes deeper on every line.
+        var column = 0
+        let busiest = lines.dropFirst().prefix { line in
+            let depth = line.prefix { !$0.isNumber }.count
+            defer { column = depth }
+            return depth > column
+        }
+        return busiest.reversed().lazy.compactMap { line -> String? in
             guard let match = line.firstMatch(of: /\[0x([0-9a-f]+)/), let address = UInt(match.1, radix: 16) else { return nil }
             return moons.first { $0.range.contains(address) }?.id
         }.first
@@ -113,6 +119,7 @@ final class Session {
         sample.standardOutput = FileHandle.nullDevice
         sample.standardError = FileHandle.nullDevice
         guard (try? sample.run()) != nil else { return nil }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10) { sample.terminate() }
         sample.waitUntilExit()
         let images = Self.text("images", in: folder)
         return Self.callGraph(in: folder).flatMap { Self.moon(in: $0, images: images) }
