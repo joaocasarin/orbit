@@ -22,13 +22,23 @@ private struct SoftHover: ViewModifier {
 
 private struct ButtonHover: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlSize) private var controlSize
     @State private var isHovering = false
 
     let isProminent: Bool
 
+    private var tint: Color {
+        colorScheme == .dark && !isProminent ? .white.opacity(0.06) : .black.opacity(0.08)
+    }
+
     func body(content: Content) -> some View {
         content
-            .brightness(isHovering ? (colorScheme == .dark && !isProminent ? 0.07 : -0.07) : 0)
+            .overlay {
+                Color.clear
+                    .background(isHovering ? tint : .clear, in: .buttonBorder)
+                    .allowsHitTesting(false)
+            }
+            .buttonBorderShape(controlSize == .large ? .automatic : .roundedRectangle(radius: 6))
             .handPointer($isHovering)
     }
 }
