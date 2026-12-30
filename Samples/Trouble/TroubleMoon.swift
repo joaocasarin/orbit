@@ -27,6 +27,10 @@ import SwiftUI
     }
 }
 
+private nonisolated func readBadMemory() {
+    UnsafeMutablePointer<Int>(bitPattern: 8)!.pointee = 0
+}
+
 private func freeze() {
     while true { sleep(60) }
 }
@@ -44,7 +48,7 @@ private struct TroubleView: View {
         VStack {
             Button("Crash") { fatalError("Trouble crashed") }
             Button("Crash in Background") {
-                DispatchQueue.global().async { fatalError("Trouble crashed in the background") }
+                DispatchQueue.global().async(execute: readBadMemory)
             }
             Button("Raise Exception") {
                 DispatchQueue.main.async {
