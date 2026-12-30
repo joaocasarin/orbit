@@ -94,7 +94,8 @@ import Testing
         }
         #expect(store.records == records)
         #expect(versions(counter) == ["0.0.1"])
-        #expect(contents(folders.support) == ["Moons", "moons.json"])
+        #expect(contents(folders.support) == ["Moons", "Staging", "moons.json"])
+        #expect(contents(staging) == [])
     }
 
     @Test func aBrokenArchiveLeavesNothing() throws {
@@ -104,7 +105,8 @@ import Testing
             if case MoonError.unzipFailed = $0 { true } else { false }
         }
         #expect(store.records.isEmpty)
-        #expect(contents(folders.support) == [])
+        #expect(contents(folders.support) == ["Staging"])
+        #expect(contents(staging) == [])
     }
 
     @Test func aListThatCannotBeSavedKeepsTheInstalledVersion() throws {
@@ -115,7 +117,84 @@ import Testing
         #expect(throws: (any Error).self) { try install("Counter", counter, new) }
         #expect(store.records == records)
         #expect(versions(counter) == ["0.0.1"])
-        #expect(contents(folders.support) == ["Moons", "moons.json"])
+        #expect(contents(folders.support) == ["Moons", "Staging", "moons.json"])
+        #expect(contents(staging) == [])
+    }
+
+    @Test func anArchiveWithTwoMoonsIsRefused() throws {
+        let both = temporary.appending(path: "Both")
+        try FileManager.default.createDirectory(at: both, withIntermediateDirectories: true)
+        for name in ["Counter", "Trouble"] {
+            try FileManager.default.copyItem(at: sample(name), to: both.appending(path: "\(name).moon"))
+        }
+        let archive = temporary.appending(path: "both.zip")
+        try run("/usr/bin/ditto", "-c", "-k", both.path, archive.path)
+        #expect { try store.install(archive: archive, id: counter, version: old, loadedVersion: nil) } throws: {
+            if case MoonError.wrongMoon = $0 { true } else { false }
+        }
+        #expect(store.records.isEmpty)
+    }
+
+    @Test func otherFoldersInStagingAreLeftAlone() throws {
+        let other = staging.appending(path: "other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try install("Counter", counter, old)
+        try store.remove(counter, deletingData: true)
+        #expect(contents(staging) == ["other"])
+        _ = MoonStore(folders: folders)
+        #expect(!FileManager.default.fileExists(atPath: staging.path))
+    }
+
+    @Test func aCleanStartWritesNothing() throws {
+        try store.applyNextVersions()
+        #expect(!FileManager.default.fileExists(atPath: folders.support.path))
+    }
+
+    @Test func aLostListBringsMoonsBackOff() throws {
+        try install("Counter", counter, old)
+        try FileManager.default.removeItem(at: folders.list)
+        let expected = [MoonRecord(id: counter, version: old, nextVersion: nil, isOn: false)]
+        #expect(MoonStore(folders: folders).records == expected)
+        #expect(MoonStore(folders: folders).records == expected)
+    }
+
+    @Test func aRemoveThatCannotBeSavedChangesNothing() throws {
+        try install("Counter", counter, old)
+        let data = folders.data.appending(path: counter)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try Data().write(to: data.appending(path: "file"))
+        let records = store.records
+        try FileManager.default.removeItem(at: folders.list)
+        try FileManager.default.createDirectory(at: folders.list.appending(path: "in the way"), withIntermediateDirectories: true)
+
+        #expect(throws: (any Error).self) { try store.remove(counter, deletingData: true) }
+        #expect(store.records == records)
+        #expect(store.bundleURL(for: records[0]) != nil)
+        #expect(contents(data) == ["file"])
+        #expect(contents(staging) == [])
+
+        try FileManager.default.removeItem(at: folders.list)
+        try store.remove(counter, deletingData: true)
+        #expect(store.records.isEmpty)
+        #expect(versions(counter) == [])
+        #expect(!FileManager.default.fileExists(atPath: data.path))
+    }
+
+    @Test func aRemoveThatCannotMoveTheDataCanBeRetried() throws {
+        try install("Counter", counter, old)
+        let data = folders.data.appending(path: counter)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: data.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: data.path) }
+
+        #expect(throws: (any Error).self) { try store.remove(counter, deletingData: true) }
+        #expect(store.records.map(\.id) == [counter])
+        #expect(versions(counter) == ["0.0.1"])
+
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: data.path)
+        try store.remove(counter, deletingData: true)
+        #expect(store.records.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: data.path))
     }
 
     @Test func removingKeepsDataUnlessAsked() throws {
@@ -159,6 +238,8 @@ import Testing
         #expect(MoonStore(folders: folders).records == expected)
         #expect(try String(contentsOf: folders.support.appending(path: "moons.damaged.json"), encoding: .utf8) == "{")
     }
+
+    private var staging: URL { folders.support.appending(path: "Staging") }
 
     private func install(_ name: String, _ id: String, _ version: AppVersion, loaded: AppVersion? = nil) throws {
         let moon = version == old ? sample(name) : try copyOfCounter(id: id, version: version.description)

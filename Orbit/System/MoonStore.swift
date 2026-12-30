@@ -10,7 +10,6 @@ final class MoonStore {
     init(folders: Folders) {
         self.folders = folders
         try? files.removeItem(at: staging)
-        guard files.fileExists(atPath: folders.list.path) else { return }
         do {
             let saved = try JSONDecoder().decode([MoonRecord].self, from: Data(contentsOf: folders.list))
             records = saved.filter { bundleURL(for: $0) != nil }
@@ -20,10 +19,9 @@ final class MoonStore {
     }
 
     func install(archive: URL, id: String, version: AppVersion, loadedVersion: AppVersion?) throws {
-        try? files.removeItem(at: staging)
-        defer { try? files.removeItem(at: staging) }
-        // Bundle caches Info.plist by path, so every archive needs a path of its own.
-        let unzipped = staging.appending(path: UUID().uuidString)
+        let work = staging.appending(path: UUID().uuidString)
+        defer { try? files.removeItem(at: work) }
+        let unzipped = work.appending(path: "Unzipped")
         try files.createDirectory(at: unzipped, withIntermediateDirectories: true)
         let ditto = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", archive.path, unzipped.path])
         ditto.waitUntilExit()
@@ -52,7 +50,7 @@ final class MoonStore {
 
         let destination = folder(id, version)
         let isNew = !files.fileExists(atPath: destination.path)
-        let prepared = staging.appending(path: "Version")
+        let prepared = work.appending(path: "Version")
         try files.createDirectory(at: prepared, withIntermediateDirectories: true)
         try files.moveItem(at: moons[0], to: prepared.appending(path: moons[0].lastPathComponent))
         if isNew {
@@ -79,7 +77,7 @@ final class MoonStore {
             promoted.version = next
             if bundleURL(for: promoted) != nil { updated[index] = promoted }
         }
-        try save(updated)
+        if updated != records { try save(updated) }
         records.forEach(prune)
     }
 
@@ -92,12 +90,25 @@ final class MoonStore {
 
     func remove(_ id: String, deletingData: Bool) throws {
         guard records.contains(where: { $0.id == id }) else { return }
-        try save(records.filter { $0.id != id })
-        try delete(folders.moons.appending(path: id))
-        if deletingData {
-            try delete(folders.data.appending(path: id))
-            UserDefaults.standard.removePersistentDomain(forName: id)
+        let trash = staging.appending(path: UUID().uuidString)
+        try files.createDirectory(at: trash, withIntermediateDirectories: true)
+        var sources = [folders.moons.appending(path: id)]
+        if deletingData { sources.append(folders.data.appending(path: id)) }
+        var moved: [(from: URL, to: URL)] = []
+        do {
+            for (index, source) in sources.enumerated() where files.fileExists(atPath: source.path) {
+                let target = trash.appending(path: "\(index)")
+                try files.moveItem(at: source, to: target)
+                moved.append((source, target))
+            }
+            try save(records.filter { $0.id != id })
+        } catch {
+            for item in moved { try? files.moveItem(at: item.to, to: item.from) }
+            rmdir(trash.path)
+            throw error
         }
+        if deletingData { UserDefaults.standard.removePersistentDomain(forName: id) }
+        try? files.removeItem(at: trash)
     }
 
     func bundleURL(for record: MoonRecord) -> URL? {
@@ -115,10 +126,6 @@ final class MoonStore {
         records = updated
     }
 
-    private func delete(_ url: URL) throws {
-        if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
-    }
-
     private func prune(_ record: MoonRecord) {
         let moon = folders.moons.appending(path: record.id)
         let kept = [record.version.description, record.nextVersion?.description]
@@ -127,11 +134,10 @@ final class MoonStore {
         }
     }
 
-    // The damaged list is kept aside, and what is on disk comes back turned off.
     private func recover() {
         let backup = folders.support.appending(path: "moons.damaged.json")
-        try? files.removeItem(at: backup)
-        let keptBackup = (try? files.moveItem(at: folders.list, to: backup)) != nil
+        if files.fileExists(atPath: folders.list.path) { try? files.removeItem(at: backup) }
+        try? files.moveItem(at: folders.list, to: backup)
         let found = ((try? files.contentsOfDirectory(atPath: folders.moons.path)) ?? []).sorted().compactMap { id in
             ((try? files.contentsOfDirectory(atPath: folders.moons.appending(path: id).path)) ?? [])
                 .compactMap { AppVersion($0) }
@@ -140,6 +146,6 @@ final class MoonStore {
                 .max { $0.version < $1.version }
         }
         records = found
-        if keptBackup { try? save(found) }
+        if !found.isEmpty, !files.fileExists(atPath: folders.list.path) { try? save(found) }
     }
 }
