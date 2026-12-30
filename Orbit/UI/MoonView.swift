@@ -5,17 +5,22 @@ struct MoonView: View {
     let moon: Moon
     let back: () -> Void
 
+    @State private var removing: Moon?
+
     var body: some View {
         ZStack(alignment: .top) {
             content
             HeaderView(title: moon.name, icon: moon.icon, back: back) {
-                if moon.state == .on {
-                    MoreMenu {
+                MoreMenu {
+                    if moon.state == .on {
                         Button("Turn Off") { model.turnOff(moon.id) }
+                        Divider()
                     }
+                    Button("Remove…", role: .destructive) { removing = moon }
                 }
             }
         }
+        .removeAlert(for: $removing, model: model)
     }
 
     @ViewBuilder private var content: some View {

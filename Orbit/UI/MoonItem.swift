@@ -7,6 +7,8 @@ struct MoonItem: View {
     private let iconSize, spacing: CGFloat
     private let font: Font
 
+    @State private var removing: Moon?
+
     init(moon: Moon, iconSize: CGFloat, spacing: CGFloat, font: Font) {
         self.moon = moon
         self.iconSize = iconSize
@@ -43,11 +45,17 @@ struct MoonItem: View {
         .help(moon.name)
         .contextMenu {
             switch moon.state {
-            case .on: Button("Turn Off") { model.turnOff(moon.id) }
-            case .off: Button("Turn On") { model.turnOn(moon.id) }
+            case .on:
+                Button("Turn Off") { model.turnOff(moon.id) }
+                Divider()
+            case .off:
+                Button("Turn On") { model.turnOn(moon.id) }
+                Divider()
             case .waitsForReopening, .needsNewVersion: EmptyView()
             }
+            Button("Remove…", role: .destructive) { removing = moon }
         }
+        .removeAlert(for: $removing, model: model)
     }
 
     private var isOn: Bool { moon.state == .on }
