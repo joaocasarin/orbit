@@ -55,15 +55,14 @@ enum CatalogState: Equatable {
         for record in store.records where record.isOn && recovery?.turnOff.contains(record.id) != true {
             start(record)
         }
-        refresh()
         if let recovery, !recovery.turnOff.isEmpty {
             if let suspect = recovery.suspect {
-                problem = moons.first { $0.id == suspect }.map { .turnedOff($0.name) }
+                problem = record(suspect).map { .turnedOff(moon($0).name) }
             } else {
                 problem = .allTurnedOff
             }
-            refresh()
         }
+        refresh()
     }
 
     func rowState(_ moon: CatalogMoon) -> RowState {
@@ -184,8 +183,8 @@ enum CatalogState: Equatable {
         let name = "\(moon.id) \(moon.version)"
         log.write("Download \(name)")
         do {
-            let file = try await client.download(moon) { [weak self] progress in
-                if !Task.isCancelled { self?.downloads[moon.id] = .running(progress) }
+            let file = try await client.download(moon) { progress in
+                if !Task.isCancelled { self.downloads[moon.id] = .running(progress) }
             }
             defer { try? FileManager.default.removeItem(at: file) }
             try Task.checkCancellation()
@@ -249,7 +248,6 @@ enum CatalogState: Equatable {
     }
 
     private func markSeen() {
-        guard !listed.isEmpty else { return }
         defaults.set(Array(seen.union(listed.map(seenKey))), forKey: "seenMoons")
     }
 

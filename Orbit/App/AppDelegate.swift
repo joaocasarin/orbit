@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let folders = Folders.standard
     private var lastRun: LastRun?
     private var session: Session?
-    private var runner: MoonRunner?
     private var relauncher: Relauncher?
     private var freezeWatch: FreezeWatch?
     private let crashLog = CrashLog(folder: Folders.standard.logs,
@@ -73,7 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             session?.loaded(id, range)
             log.write("Load \(id) \(runner.loadedVersion(of: id)?.description ?? "?")")
         }
-        self.runner = runner
 
         let store = MoonStore(folders: folders)
         let logFile = lastRun.flatMap { writeLog(of: $0, store: store, orbit: version) }
