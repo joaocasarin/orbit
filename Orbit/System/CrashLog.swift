@@ -10,7 +10,7 @@ struct CrashLog {
         let suspect = moons.first { $0.record.id == run.suspect }?.name ?? run.suspect ?? "not found"
         let installed = moons.map { "\($0.name) \($0.record.version), \($0.record.isOn ? "on" : "off")" }
         let text = """
-            Date: \(now.ISO8601Format(.init(timeZone: .current)))
+            Date: \(run.date.ISO8601Format(.init(timeZone: .current)))
             Time zone: \(TimeZone.current.identifier)
             macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
             Mac model: \(system("hw.model"))
@@ -44,7 +44,7 @@ struct CrashLog {
 
     func attachReport(to log: URL, since: Date) async {
         for _ in 0..<30 {
-            if let report = report(since: since), let text = try? Data(contentsOf: report),
+            if let text = report(since: since),
                let file = try? FileHandle(forWritingTo: log) {
                 defer { try? file.close() }
                 _ = try? file.seekToEnd()
@@ -55,14 +55,22 @@ struct CrashLog {
         }
     }
 
-    private func report(since: Date) -> URL? {
+    private func report(since: Date) -> Data? {
         let found = (try? files.contentsOfDirectory(at: reports, includingPropertiesForKeys: nil)) ?? []
-        return found.first {
-            let name = $0.lastPathComponent
-            guard name.hasPrefix("Orbit-"), name.hasSuffix(".ips") else { return false }
-            let modified = try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            return modified.map { $0 > since } ?? false
+        let newer = found.compactMap { url -> (url: URL, date: Date)? in
+            guard url.lastPathComponent.hasPrefix("Orbit-"), url.pathExtension == "ips",
+                  let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  date > since
+            else { return nil }
+            return (url, date)
         }
+        return newer.sorted { $0.date < $1.date }.lazy.compactMap { report -> Data? in
+            guard let text = try? Data(contentsOf: report.url), let header = text.split(separator: 10).first,
+                  let fields = try? JSONSerialization.jsonObject(with: header) as? [String: Any],
+                  fields["bundleID"] as? String == Bundle.main.bundleIdentifier
+            else { return nil }
+            return text
+        }.first
     }
 
     private func prune() {

@@ -8,7 +8,7 @@ struct RecoveryTests {
     }
 
     private func run(suspect: String?, failedCleanUp: String? = nil) -> LastRun {
-        LastRun(end: .crash, suspect: suspect, failedCleanUp: failedCleanUp, started: .now, events: "")
+        LastRun(end: .crash, suspect: suspect, failedCleanUp: failedCleanUp, date: .now, events: "")
     }
 
     @Test func onlyTheSuspectIsTurnedOff() {

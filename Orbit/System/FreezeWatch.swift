@@ -3,7 +3,6 @@ import Foundation
 final class FreezeWatch {
     private let thread: Thread
 
-    // DispatchTime stops while the Mac sleeps, so sleeping is not a freeze.
     init(limit: Duration = .seconds(10), changed: @escaping @Sendable (Bool) -> Void) {
         let seconds = limit / .seconds(1)
         thread = Thread {

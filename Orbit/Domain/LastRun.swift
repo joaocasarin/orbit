@@ -6,6 +6,6 @@ struct LastRun: Equatable {
     let end: End
     let suspect: String?
     let failedCleanUp: String?
-    let started: Date
+    let date: Date
     let events: String
 }

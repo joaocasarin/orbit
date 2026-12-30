@@ -20,18 +20,19 @@ final class Session {
         func text(_ name: String) -> String {
             (try? Data(contentsOf: folder.appending(path: name))).map { String(decoding: $0, as: UTF8.self) } ?? ""
         }
+        func modified(_ name: String) -> Date? {
+            try? folder.appending(path: name).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        }
         let crash = try? Data(contentsOf: folder.appending(path: "crash"))
-        let frozen = FileManager.default.fileExists(atPath: folder.appending(path: "frozen").path)
         let parts = text("busy").split(separator: " ").map(String.init)
         let busy = parts.count == 2 ? (action: parts[0], id: parts[1]) : nil
-        guard crash != nil || frozen || busy != nil,
-              let started = try? folder.appending(path: "images").resourceValues(forKeys: [.creationDateKey]).creationDate
+        guard let date = modified("crash") ?? modified("frozen") ?? (busy == nil ? nil : modified("busy"))
         else { return nil }
         return LastRun(
             end: crash != nil ? .crash : .freeze,
             suspect: crash.flatMap { moon(at: $0, images: text("images")) } ?? busy?.id,
             failedCleanUp: busy?.action == "cleanUp" ? busy?.id : nil,
-            started: started,
+            date: date,
             events: text("events.log")
         )
     }

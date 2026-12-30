@@ -37,6 +37,14 @@ final class SessionTests {
         #expect(!FileManager.default.fileExists(atPath: session.reopenFile.path))
     }
 
+    @Test(arguments: ["crash", "frozen", "busy"]) func theProblemIsDatedByItsMark(mark: String) throws {
+        let url = folder.appending(path: mark)
+        try Data("start a".utf8).write(to: url)
+        let date = Date(timeIntervalSinceReferenceDate: 500)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        #expect(lastRun?.date == date)
+    }
+
     @Test func aForceQuitIsNotAProblem() {
         session.loaded("a", 100..<200)
         session.began("start", "a")
@@ -52,7 +60,7 @@ final class SessionTests {
         #expect(lastRun?.end == .crash)
         #expect(lastRun?.suspect == "b")
         #expect(lastRun?.events.contains("hello") == true)
-        #expect(try #require(lastRun).started.timeIntervalSinceNow > -60)
+        #expect(try #require(lastRun).date.timeIntervalSinceNow > -60)
     }
 
     @Test func addressesOutsideMoonsHaveNoSuspect() throws {

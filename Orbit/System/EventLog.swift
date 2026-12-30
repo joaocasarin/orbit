@@ -17,10 +17,15 @@ final class EventLog {
     }
 
     private func record(_ message: String, _ source: String, _ level: OSLogType) {
+        append(Self.report(message, source, level))
+    }
+
+    @discardableResult
+    nonisolated static func report(_ message: String, _ source: String = "orbit", _ level: OSLogType = .error) -> String {
         let line = "\(Date.now.ISO8601Format(.init(timeZone: .current))) \(source): \(message)"
             .replacingOccurrences(of: NSHomeDirectory(), with: "~")
         Logger.orbit.log(level: level, "\(line, privacy: .public)")
         try? FileHandle.standardError.write(contentsOf: Data("\(line)\n".utf8))
-        append(line)
+        return line
     }
 }

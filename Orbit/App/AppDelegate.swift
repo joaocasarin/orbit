@@ -29,7 +29,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             log.problem("Session record: \(error)")
         }
-        // Before anything starts a thread: only threads started afterwards can record a stack overflow.
         session?.catchCrashes()
     }
 
@@ -82,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         watchForFreezes()
         if let logFile, let lastRun, lastRun.end == .crash {
-            Task { await crashLog.attachReport(to: logFile, since: lastRun.started) }
+            Task { await crashLog.attachReport(to: logFile, since: lastRun.date) }
         }
     }
 
@@ -114,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let freezeWatch = FreezeWatch { [session, log] frozen in
             session?.setFrozen(frozen)
             if frozen {
-                Logger.orbit.error("Not responding")
+                EventLog.report("Not responding")
             } else {
                 Task { @MainActor in log.problem("Stopped responding for a while, then recovered") }
             }
@@ -130,7 +129,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for id in recovery.turnOff {
             attempt("Turn off \(id)") { try store.setOn(false, id: id) }
         }
-        // Only moons saved as off: a crash in the clean up must not repeat at every start.
         for record in store.records where recovery.cleanUp.contains(record.id) && !record.isOn {
             guard let url = store.bundleURL(for: record) else { continue }
             attempt("Clean up \(record.id) \(record.version)") { try runner.cleanUp(url) }
@@ -138,9 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func attempt(_ action: String, _ body: () throws -> Void) {
+        log.write(action)
         do {
             try body()
-            log.write(action)
         } catch {
             log.problem("\(action): \(error)")
         }
