@@ -1,5 +1,4 @@
 #!/bin/sh
-# Usage: scripts/run-dev.sh [counter version]
 set -eu
 
 version=${1:-0.0.1}
@@ -18,7 +17,11 @@ fail() {
     exit 1
 }
 
-if pgrep -f 'Orbit.app/Contents/MacOS/Orbit' >/dev/null; then fail "Another Orbit is running. Quit it first."; fi
+check_no_orbit() {
+    if pgrep -f 'Orbit.app/Contents/MacOS/Orbit' >/dev/null; then fail "Another Orbit is running. Quit it first."; fi
+}
+
+check_no_orbit
 if lsof -iTCP:8787 -sTCP:LISTEN >/dev/null 2>&1; then fail "Port 8787 is taken."; fi
 
 mkdir -p "$root/build" "$site"
@@ -42,14 +45,24 @@ ditto -c -k --keepParent "$products/Trouble.moon" "$site/Trouble.zip"
 swift "$root/scripts/catalog.swift" sign "$key" "$site/catalog.json" http://localhost:8787/ \
     "$site/Counter.zip" "$site/Trouble.zip"
 
+check_no_orbit
 python3 -m http.server 8787 --bind 127.0.0.1 --directory "$site" >"$work/server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 trap 'exit 130' INT TERM
+until lsof -a -p "$server" -iTCP:8787 -sTCP:LISTEN >/dev/null 2>&1; do
+    kill -0 "$server" 2>/dev/null || fail "Port 8787 is taken."
+    sleep 0.1
+done
 
 echo "Serving $site"
 # Run from the work folder: the instrumented build leaves a coverage file where it starts.
 cd "$work"
 "$products/Orbit.app/Contents/MacOS/Orbit" || true
 # Orbit reopens itself after a crash or for a new version, so serve until no copy of this build is left.
-while sleep 3; pgrep -f "$running" >/dev/null; do :; done
+# Two misses in a row: one can fall between the old process ending and the new one starting.
+misses=0
+while [ "$misses" -lt 2 ]; do
+    sleep 3
+    if pgrep -f "$running" >/dev/null; then misses=0; else misses=$((misses + 1)); fi
+done
