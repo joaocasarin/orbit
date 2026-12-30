@@ -68,10 +68,10 @@ final class Session {
             defer { column = depth }
             return depth > column
         }
-        return busiest.reversed().lazy.compactMap { line -> String? in
+        return busiest.compactMap { line -> String? in
             guard let match = line.firstMatch(of: /\[0x([0-9a-f]+)/), let address = UInt(match.1, radix: 16) else { return nil }
             return moons.first { $0.range.contains(address) }?.id
-        }.first
+        }.last
     }
 
     private static func moon(at crash: Data, images: String) -> String? {
