@@ -43,6 +43,7 @@ struct MoonView: View {
         GeometryReader { area in
             ScrollView([.horizontal, .vertical]) {
                 MoonController(controller: controller)
+                    .id(ObjectIdentifier(controller))
                     .frame(
                         width: max(area.size.width, moon.screenSize.width),
                         height: max(area.size.height, moon.screenSize.height)
