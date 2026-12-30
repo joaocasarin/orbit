@@ -64,11 +64,19 @@ private struct ScreenView: View {
     let model: OrbitModel
     let resize: (CGSize) -> Void
 
+    @State private var noticeHeight: CGFloat = 0
+
     var body: some View {
         Group {
             switch model.screen {
             case .main:
-                MainView(model: model)
+                VStack(spacing: 0) {
+                    MainView(model: model)
+                    if let notice = model.notice {
+                        NoticeView(notice: notice, model: model)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { noticeHeight = $0 }
+                    }
+                }
             case .find:
                 ZStack(alignment: .top) {
                     FindMoonsView(model: model)
@@ -84,7 +92,9 @@ private struct ScreenView: View {
         .background(Color.orbitWindow)
         .ignoresSafeArea()
         .environment(model)
-        .onChange(of: model.contentSize(noticeHeight: 0), initial: true) { resize($1) }
+        .onChange(of: model.contentSize(noticeHeight: model.notice == nil ? 0 : noticeHeight), initial: true) {
+            resize($1)
+        }
     }
 
     private func back() {
