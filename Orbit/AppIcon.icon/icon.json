@@ -1,0 +1,64 @@
+{
+  "fill": {
+    "solid": "srgb:0.11373,0.11765,0.12549,1.00000"
+  },
+  "groups": [
+    {
+      "name": "Module",
+      "layers": [
+        {
+          "image-name": "Module.svg",
+          "name": "Module"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Center",
+      "layers": [
+        {
+          "image-name": "Center.svg",
+          "name": "Center"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Ring",
+      "layers": [
+        {
+          "image-name": "Ring.svg",
+          "name": "Ring",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}
