@@ -45,9 +45,10 @@ struct FindMoonsView: View {
     }
 
     private func message(_ symbol: String, _ title: String, _ text: String) -> some View {
-        MessageView(
-            icon: Image(systemName: symbol), title: title, text: text, button: "Try Again", isProminent: false
-        ) {
+        let icon = Image(systemName: symbol)
+            .font(.system(size: 36, weight: .medium))
+            .foregroundStyle(Color.orbitSecondary)
+        return MessageView(icon: icon, title: title, text: text, button: "Try Again", isProminent: false) {
             Task { await model.look(quietly: false) }
         }
     }

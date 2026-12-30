@@ -1,7 +1,7 @@
 import SwiftUI
 
-struct MessageView: View {
-    let icon: Image?
+struct MessageView<Icon: View>: View {
+    let icon: Icon
     let title: String
     let text, button: String?
     let isProminent: Bool
@@ -9,12 +9,7 @@ struct MessageView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let icon {
-                icon
-                    .font(.system(size: 36, weight: .medium))
-                    .foregroundStyle(Color.orbitSecondary)
-                    .padding(.bottom, 16)
-            }
+            icon.padding(.bottom, 16)
             Text(title).font(.title3.bold())
             if let text {
                 Text(text)

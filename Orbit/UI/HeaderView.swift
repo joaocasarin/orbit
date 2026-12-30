@@ -48,3 +48,24 @@ struct HeaderView<Trailing: View>: View {
         .frame(height: Self.height)
     }
 }
+
+struct MoreMenu<Items: View>: View {
+    @ViewBuilder let items: Items
+
+    var body: some View {
+        Menu {
+            items
+        } label: {
+            Label("More", systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .font(.title3.bold())
+                .foregroundStyle(Color.orbitSecondary)
+                .frame(width: 28, height: 28)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+}

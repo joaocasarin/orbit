@@ -36,6 +36,16 @@ import Testing
         #expect(UserDefaults(suiteName: counter)?.integer(forKey: "count") == 3)
     }
 
+    @Test func keepsOneViewControllerPerRun() throws {
+        try runner.start(sample("Counter"))
+        let first = try #require(runner.viewController(for: counter))
+        #expect(runner.viewController(for: counter) === first)
+        runner.stop(counter)
+        try runner.start(sample("Counter"))
+        let next = try #require(runner.viewController(for: counter))
+        #expect(next !== first)
+    }
+
     @Test func tellsWhatRunsAndWhereTheCodeIs() throws {
         var events: [String] = []
         var ranges: [Range<UInt>] = []

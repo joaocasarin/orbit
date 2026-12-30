@@ -1,7 +1,7 @@
 import SwiftUI
 
 final class OrbitWindow: NSObject, NSWindowDelegate {
-    private static let size = CGSize(width: 380, height: 440)
+    fileprivate static let size = CGSize(width: 380, height: 440)
 
     private let window = NSWindow(
         contentRect: CGRect(origin: .zero, size: size),
@@ -13,7 +13,7 @@ final class OrbitWindow: NSObject, NSWindowDelegate {
     init(model: OrbitModel) {
         self.model = model
         super.init()
-        let content = NSHostingController(rootView: ScreenView(model: model))
+        let content = NSHostingController(rootView: ScreenView(model: model) { [weak self] in self?.resize(to: $0) })
         content.sizingOptions = []
         window.contentViewController = content
         window.setContentSize(Self.size)
@@ -42,8 +42,27 @@ final class OrbitWindow: NSObject, NSWindowDelegate {
     }
 }
 
+extension OrbitModel {
+    func contentSize(noticeHeight: CGFloat) -> CGSize {
+        let usual = OrbitWindow.size
+        switch screen {
+        case .main:
+            return CGSize(width: usual.width, height: usual.height + noticeHeight)
+        case .moon(let id):
+            guard let moon = moons.first(where: { $0.id == id }), moon.state == .on else { return usual }
+            return CGSize(
+                width: max(usual.width, moon.screenSize.width),
+                height: max(usual.height, moon.screenSize.height + HeaderView<EmptyView>.height)
+            )
+        case .find:
+            return usual
+        }
+    }
+}
+
 private struct ScreenView: View {
     let model: OrbitModel
+    let resize: (CGSize) -> Void
 
     var body: some View {
         Group {
@@ -56,14 +75,16 @@ private struct ScreenView: View {
                     HeaderView(title: "Find Moons", icon: nil, back: back) {}
                 }
             case .moon(let id):
-                let moon = model.moons.first { $0.id == id }
-                HeaderView(title: moon?.name, icon: moon?.icon, back: back) {}
+                if let moon = model.moons.first(where: { $0.id == id }) {
+                    MoonView(model: model, moon: moon, back: back).id(id)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.orbitWindow)
         .ignoresSafeArea()
         .environment(model)
+        .onChange(of: model.contentSize(noticeHeight: 0), initial: true) { resize($1) }
     }
 
     private func back() {

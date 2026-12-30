@@ -12,6 +12,7 @@ final class MoonRunner {
     private let log: (_ message: String, _ source: String) -> Void
     private var loaded: [String: (version: AppVersion, type: (any OrbitMoon.Type)?)] = [:]
     private var running: [String: any OrbitMoon] = [:]
+    private var controllers: [String: NSViewController] = [:]
 
     init(dataFolder: URL, log: @escaping (_ message: String, _ source: String) -> Void) {
         self.dataFolder = dataFolder
@@ -28,6 +29,7 @@ final class MoonRunner {
     }
 
     func stop(_ id: String) {
+        controllers[id] = nil
         running.removeValue(forKey: id)?.stop()
     }
 
@@ -41,7 +43,8 @@ final class MoonRunner {
     }
 
     func viewController(for id: String) -> NSViewController? {
-        running[id]?.makeViewController()
+        controllers[id] = controllers[id] ?? running[id]?.makeViewController()
+        return controllers[id]
     }
 
     func loadedVersion(of id: String) -> AppVersion? {
