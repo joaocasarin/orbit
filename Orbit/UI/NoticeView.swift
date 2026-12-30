@@ -14,10 +14,11 @@ struct NoticeView: View {
             HStack(spacing: 8) {
                 switch notice {
                 case .ready, .severalReady:
-                    Button("Later", action: model.dismissNotice)
+                    Button("Later", action: model.dismissNotice).buttonHover()
                     Button("Reopen Now", action: model.reopen).buttonStyle(.borderedProminent)
+                        .buttonHover(isProminent: true)
                 case .turnedOff, .allTurnedOff:
-                    Button("OK", action: model.dismissNotice)
+                    Button("OK", action: model.dismissNotice).buttonHover()
                 }
             }
         }

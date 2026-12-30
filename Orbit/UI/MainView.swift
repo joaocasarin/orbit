@@ -6,6 +6,7 @@ struct MainView: View {
     let model: OrbitModel
 
     @State private var opensAtLogin = LoginItem.isOn
+    @State private var isOverCenter = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -82,10 +83,11 @@ struct MainView: View {
             }
             .foregroundStyle(Color.orbitCenterLabel)
             .frame(width: 104, height: 104)
-            .background(Color.orbitCenter, in: .circle)
+            .background(isOverCenter ? Color.orbitCenterHover : .orbitCenter, in: .circle)
             .contentShape(.circle)
         }
         .buttonStyle(.plain)
+        .handPointer($isOverCenter)
         .overlay {
             if model.hasNews {
                 Circle()
@@ -107,6 +109,7 @@ struct MainView: View {
                 }
             }
         }
+        .buttonHover()
     }
 
     private var options: some View {

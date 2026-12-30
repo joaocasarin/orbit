@@ -26,6 +26,7 @@ struct HeaderView<Trailing: View>: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .softHover()
                 .padding(.trailing, -2)
             }
             if let icon {
@@ -67,5 +68,6 @@ struct MoreMenu<Items: View>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .softHover()
     }
 }

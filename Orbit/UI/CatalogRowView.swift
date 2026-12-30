@@ -95,6 +95,7 @@ struct CatalogRowView: View {
                     Task { await model.download(moon.id) }
                 }
             }
+            .buttonHover()
         }
     }
 }

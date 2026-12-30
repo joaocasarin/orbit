@@ -26,6 +26,7 @@ struct MessageView<Icon: View>: View {
                     }
                 }
                 .controlSize(.large)
+                .buttonHover(isProminent: isProminent)
                 .padding(.top, 16)
             }
         }
