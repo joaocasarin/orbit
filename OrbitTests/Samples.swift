@@ -10,3 +10,41 @@ func run(_ tool: String, _ arguments: String...) throws {
     process.waitUntilExit()
     #expect(process.terminationStatus == 0)
 }
+
+private actor Turn {
+    private var isTaken = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func take() async {
+        guard isTaken else { return isTaken = true }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func give() {
+        if waiting.isEmpty { isTaken = false } else { waiting.removeFirst().resume() }
+    }
+}
+
+struct OneDownloadAtATime: SuiteTrait, TestTrait, TestScoping {
+    private static let turn = Turn()
+
+    var isRecursive: Bool { true }
+
+    func provideScope(
+        for test: Test, testCase: Test.Case?, performing function: @Sendable @concurrent () async throws -> Void
+    ) async throws {
+        guard testCase != nil else { return try await function() }
+        await Self.turn.take()
+        do {
+            try await function()
+        } catch {
+            await Self.turn.give()
+            throw error
+        }
+        await Self.turn.give()
+    }
+}
+
+extension Trait where Self == OneDownloadAtATime {
+    static var oneDownloadAtATime: Self { Self() }
+}

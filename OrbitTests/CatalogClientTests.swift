@@ -1,9 +1,10 @@
 import CryptoKit
 import Foundation
+import Synchronization
 import Testing
 @testable import Orbit
 
-private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
+nonisolated final class Stub: URLProtocol, @unchecked Sendable {
     struct Answer {
         var status = 200
         var chunks: [Data] = []
@@ -12,14 +13,24 @@ private nonisolated final class Stub: URLProtocol, @unchecked Sendable {
         var hangs = false
     }
 
-    nonisolated(unsafe) static var answer = Answer()
+    static let answers = Mutex<[String: Answer]>([:])
+    static let requests = Mutex<[String]>([])
+
+    static func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Stub.self]
+        return URLSession(configuration: configuration)
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
     override func startLoading() {
-        let answer = Self.answer
+        let host = request.url!.host()!
+        let address = host + request.url!.path()
+        Self.requests.withLock { $0.append(address) }
+        let answer = Self.answers.withLock { $0[address] ?? $0[host] } ?? Answer(status: 404)
         if let error = answer.error {
             client?.urlProtocol(self, didFailWithError: URLError(error))
             return
@@ -48,13 +59,11 @@ private let checksum = SHA256.hash(data: chunks.reduce(Data(), +)).map { String(
 private func client(
     _ answer: Stub.Answer, lines: Lines = Lines(), maximumDownload: Int64 = 200_000_000
 ) -> CatalogClient {
-    Stub.answer = answer
-    let configuration = URLSessionConfiguration.ephemeral
-    configuration.protocolClasses = [Stub.self]
+    Stub.answers.withLock { $0["example.com"] = answer }
     return CatalogClient(
         url: URL(string: "https://example.com/catalog.json?token=secret")!,
         key: signingKey.publicKey.rawRepresentation,
-        session: URLSession(configuration: configuration),
+        session: Stub.session(),
         log: EventLog { lines.all.append($0) },
         maximumDownload: maximumDownload
     )
@@ -65,12 +74,12 @@ private func moon(sha256: String = checksum) throws -> CatalogMoon {
     return try #require(try Catalog(signed: data, key: signingKey.publicKey.rawRepresentation).moons.first)
 }
 
-private func downloads() throws -> Set<String> {
+func downloads() throws -> Set<String> {
     let files = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())
     return Set(files.filter { $0.hasPrefix("moon-") })
 }
 
-@Suite(.serialized) struct CatalogClientTests {
+@Suite(.serialized, .oneDownloadAtATime) struct CatalogClientTests {
     @Test func aCatalogIsFetched() async throws {
         let data = try signed(["moons": [entry("a")]])
         let catalog = try await client(.init(chunks: [data])).fetch()

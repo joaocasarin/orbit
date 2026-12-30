@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     private(set) var recovery: Recovery?
+    private(set) var model: OrbitModel?
 
     private let folders = Folders.standard
     private var lastRun: LastRun?
@@ -54,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         relauncher?.stop()
         log.write("Quitting")
-        runner?.stopAll()
+        model?.stopAll()
         freezeWatch?.stop()
         session?.close()
     }
@@ -68,21 +69,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let runner = MoonRunner(dataFolder: folders.data) { [log] in log.write($0, source: $1) }
         runner.willRun = { [session] in session?.began($0, $1) }
         runner.didRun = { [session] in session?.ended() }
-        runner.didLoad = { [session] in session?.loaded($0, $1) }
+        runner.didLoad = { [session, log, unowned runner] id, range in
+            session?.loaded(id, range)
+            log.write("Load \(id) \(runner.loadedVersion(of: id)?.description ?? "?")")
+        }
         self.runner = runner
 
         let store = MoonStore(folders: folders)
         let logFile = lastRun.flatMap { writeLog(of: $0, store: store, orbit: version) }
         attempt("Apply new versions") { try store.applyNextVersions() }
         if let lastRun { recover(from: lastRun, store: store, runner: runner) }
-        for record in store.records where record.isOn && recovery?.turnOff.contains(record.id) != true {
-            guard let url = store.bundleURL(for: record) else { continue }
-            attempt("Start \(record.id) \(record.version)") { try runner.start(url) }
-        }
+        let model = makeModel(store: store, runner: runner)
+        self.model = model
         watchForFreezes()
+        Task { await model.look(quietly: true) }
         if let logFile, let lastRun, lastRun.end == .crash {
             Task { await crashLog.attachReport(to: logFile, since: lastRun.date) }
         }
+    }
+
+    private func makeModel(store: MoonStore, runner: MoonRunner) -> OrbitModel {
+        let info = Bundle.main.infoDictionary
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForResource = 600
+        let client = CatalogClient(
+            url: URL(string: info?["OrbitCatalogURL"] as? String ?? "") ?? URL(filePath: "/"),
+            key: Data(base64Encoded: info?["OrbitCatalogKey"] as? String ?? "") ?? Data(),
+            session: URLSession(configuration: configuration),
+            log: log
+        )
+        let orbit = AppVersion(info?["CFBundleShortVersionString"] as? String ?? "") ?? AppVersion("0")!
+        return OrbitModel(
+            store: store, runner: runner, client: client, log: log, recovery: recovery,
+            defaults: .standard, orbit: orbit
+        ) { [weak self] in self?.reopen() }
+    }
+
+    private func reopen() {
+        guard let relauncher else {
+            log.problem("Cannot reopen by itself, quitting")
+            return NSApp.terminate(nil)
+        }
+        relauncher.reopen()
     }
 
     private func writeLog(of run: LastRun, store: MoonStore, orbit: String) -> URL? {
