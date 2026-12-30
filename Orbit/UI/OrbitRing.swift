@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// Places any number of modules evenly on a circle. The first one sits at -62° and the rest go clockwise.
-/// Each subview must have its icon at the top: the icon's center lands on the ring.
 struct OrbitRing: Layout {
     static let capacity = 12
 
-    /// 1 to 8 modules use large icons. 9 to 12 use small ones.
     static func iconSize(for count: Int) -> CGFloat { count <= 8 ? 60 : 40 }
     static func radius(for count: Int) -> CGFloat { count <= 8 ? 124 : 142 }
 
