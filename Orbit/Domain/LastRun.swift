@@ -8,4 +8,5 @@ struct LastRun: Equatable {
     let failedCleanUp: String?
     let date: Date
     let events: String
+    var stack: String?
 }

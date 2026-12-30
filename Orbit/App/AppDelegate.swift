@@ -81,6 +81,7 @@ nonisolated extension Logger {
         let version = "\(info?["CFBundleShortVersionString"] ?? "") (\(info?["CFBundleVersion"] ?? ""))"
         log.write("Opened: \(reason.rawValue), Orbit \(version)")
         watchForCrashes(reason)
+        watchForFreezes()
 
         let runner = MoonRunner(dataFolder: folders.data) { [log] in log.write($0, source: $1) }
         runner.willRun = { [session] in session?.began($0, $1) }
@@ -97,7 +98,6 @@ nonisolated extension Logger {
         if let lastRun { recover(from: lastRun, store: store, runner: runner) }
         let model = makeModel(store: store, runner: runner)
         self.model = model
-        watchForFreezes()
         let window = OrbitWindow(model: model)
         self.window = window
         if reason != .login || recovery != nil { window.show() }
@@ -161,6 +161,7 @@ nonisolated extension Logger {
             session?.setFrozen(frozen)
             if frozen {
                 EventLog.report("Not responding")
+                if let id = session?.recordFreeze() { EventLog.report("Stopped in \(id)") }
             } else {
                 Task { @MainActor in log.problem("Stopped responding for a while, then recovered") }
             }

@@ -24,7 +24,7 @@ struct CrashLog {
 
             Last events:
             \(run.events)
-
+            \(run.stack.map { "\nWhere it stopped:\n\($0)" } ?? "")
             """
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")

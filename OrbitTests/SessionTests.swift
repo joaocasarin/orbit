@@ -20,6 +20,54 @@ final class SessionTests {
         try addresses.withUnsafeBytes { Data($0) }.write(to: session.crashFile)
     }
 
+    private var stack: URL { folder.appending(path: "stack") }
+
+    private func freeze(_ record: String) throws {
+        try record.write(to: stack, atomically: true, encoding: .utf8)
+        session.setFrozen(true)
+    }
+
+    private let sample = """
+        Call graph:
+            855 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)
+            + 855 main  (in Orbit) + 136  [0x32]
+            +   855 freeze()  (in Trouble) + 168  [0x15e]
+            855 Thread_2
+              855 work()  (in Counter) + 8  [0x96]
+
+        Binary Images:
+        """
+
+    @Test func theMoonDeepestInTheMainThreadIsTheSuspect() throws {
+        session.loaded("a", 100..<200)
+        session.loaded("b", 300..<400)
+        try freeze(sample)
+        #expect(lastRun?.end == .freeze)
+        #expect(lastRun?.suspect == "b")
+        #expect(lastRun?.stack?.contains("freeze()") == true)
+        #expect(lastRun?.stack?.contains("Binary Images") == false)
+    }
+
+    @Test func aMoonInAnotherThreadIsNotTheSuspect() throws {
+        session.loaded("a", 100..<200)
+        try freeze(sample)
+        #expect(lastRun?.suspect == nil)
+    }
+
+    @Test(arguments: ["", "Call graph:"]) func aCutRecordIsStillAFreeze(text: String) throws {
+        session.loaded("a", 0..<1000)
+        try freeze(text)
+        #expect(lastRun?.end == .freeze)
+        #expect(lastRun?.suspect == nil)
+    }
+
+    @Test func aFreezeIsRecorded() async throws {
+        let id = await Task.detached { [session] in session.recordFreeze() }.value
+        #expect(id == nil)
+        let record = try String(contentsOf: stack, encoding: .utf8)
+        #expect(record.contains("com.apple.main-thread") || record.contains("Main Thread"))
+    }
+
     @Test func aNormalQuitLeavesNothing() throws {
         session.began("start", "a")
         session.close()
@@ -104,10 +152,11 @@ final class SessionTests {
         #expect(lastRun?.suspect == nil)
     }
 
-    @Test func aRecoveredFreezeIsNotAProblem() {
-        session.setFrozen(true)
+    @Test func aRecoveredFreezeIsNotAProblem() throws {
+        try freeze(sample)
         session.setFrozen(false)
         #expect(lastRun == nil)
+        #expect(!FileManager.default.fileExists(atPath: stack.path))
     }
 
     @Test func onlyRecentEventsAreKept() throws {

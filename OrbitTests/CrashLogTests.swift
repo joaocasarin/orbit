@@ -42,6 +42,14 @@ struct CrashLogTests {
         #expect(try String(contentsOf: url, encoding: .utf8).contains("Suspect: not found"))
     }
 
+    @Test func theLogSaysWhereItStopped() throws {
+        var frozen = run
+        frozen.stack = "freeze() (in Trouble)"
+        let text = try String(contentsOf: write(frozen), encoding: .utf8)
+        #expect(text.contains("Where it stopped:\nfreeze() (in Trouble)"))
+        #expect(try !String(contentsOf: write(run), encoding: .utf8).contains("Where it stopped:"))
+    }
+
     @Test func onlyTwentyLogsAreKept() throws {
         let urls = try (0..<25).map { try write(run, now: date.addingTimeInterval(Double($0) * 60)) }
         let kept = try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "Logs").path)
