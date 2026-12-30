@@ -10,7 +10,7 @@ final class MoonRunner {
 
     private let dataFolder: URL
     private let log: (_ message: String, _ source: String) -> Void
-    private var loaded: [String: (version: AppVersion, type: any OrbitMoon.Type)] = [:]
+    private var loaded: [String: (version: AppVersion, type: (any OrbitMoon.Type)?)] = [:]
     private var running: [String: any OrbitMoon] = [:]
 
     init(dataFolder: URL, log: @escaping (_ message: String, _ source: String) -> Void) {
@@ -19,13 +19,12 @@ final class MoonRunner {
     }
 
     func start(_ bundleURL: URL) throws {
-        let (info, type) = try load(bundleURL)
+        let (bundle, info) = try open(bundleURL)
         guard running[info.id] == nil else { return }
-        willRun("start", info.id)
-        defer { didRun() }
-        let moon = try make(type, for: info)
-        moon.start()
-        running[info.id] = moon
+        try run("start", bundle, info) { moon in
+            moon.start()
+            running[info.id] = moon
+        }
     }
 
     func stop(_ id: String) {
@@ -37,10 +36,8 @@ final class MoonRunner {
     }
 
     func cleanUp(_ bundleURL: URL) throws {
-        let (info, type) = try load(bundleURL)
-        willRun("cleanUp", info.id)
-        defer { didRun() }
-        try make(type, for: info).cleanUp()
+        let (bundle, info) = try open(bundleURL)
+        try run("cleanUp", bundle, info) { $0.cleanUp() }
     }
 
     func viewController(for id: String) -> NSViewController? {
@@ -61,17 +58,28 @@ final class MoonRunner {
         return type.init(host: MoonHost(id: info.id, folder: folder) { [log] in log($0, info.name) })
     }
 
-    private func load(_ bundleURL: URL) throws -> (MoonInfo, any OrbitMoon.Type) {
+    private func open(_ bundleURL: URL) throws -> (Bundle, MoonInfo) {
         guard let bundle = Bundle(url: bundleURL) else { throw MoonError.badInfo(bundleURL.lastPathComponent) }
-        let info = try MoonInfo(bundle: bundle)
-        if let type = loaded[info.id]?.type { return (info, type) }
-        guard bundle.object(forInfoDictionaryKey: "NSPrincipalClass") is String else { throw MoonError.noPrincipalClass }
-        guard Self.contracts.contains(info.contract) else { throw MoonError.unsupportedContract(info.contract) }
-        try bundle.loadAndReturnError()
-        guard let type = bundle.principalClass as? any OrbitMoon.Type else { throw MoonError.noPrincipalClass }
-        loaded[info.id] = (info.version, type)
-        if let range = codeRange(of: bundle) { didLoad(info.id, range) }
-        return (info, type)
+        return (bundle, try MoonInfo(bundle: bundle))
+    }
+
+    private func run(_ action: String, _ bundle: Bundle, _ info: MoonInfo, _ body: (any OrbitMoon) -> Void) throws {
+        if let known = loaded[info.id] {
+            guard known.type != nil else { throw MoonError.noPrincipalClass }
+        } else {
+            guard bundle.object(forInfoDictionaryKey: "NSPrincipalClass") is String else { throw MoonError.noPrincipalClass }
+            guard Self.contracts.contains(info.contract) else { throw MoonError.unsupportedContract(info.contract) }
+        }
+        willRun(action, info.id)
+        defer { didRun() }
+        if loaded[info.id] == nil {
+            try bundle.loadAndReturnError()
+            loaded[info.id] = (info.version, nil)
+            if let range = codeRange(of: bundle) { didLoad(info.id, range) }
+            loaded[info.id]?.type = bundle.principalClass as? any OrbitMoon.Type
+        }
+        guard let type = loaded[info.id]?.type else { throw MoonError.noPrincipalClass }
+        body(try make(type, for: info))
     }
 
     private func codeRange(of bundle: Bundle) -> Range<UInt>? {

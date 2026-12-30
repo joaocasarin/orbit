@@ -41,9 +41,13 @@ import Testing
         var ranges: [Range<UInt>] = []
         runner.willRun = { events.append("\($0) \($1)") }
         runner.didRun = { events.append("done") }
-        runner.didLoad = { _, range in ranges.append(range) }
+        runner.didLoad = { _, range in
+            events.append("loaded")
+            ranges.append(range)
+        }
         try runner.start(sample("Trouble"))
-        #expect(events == ["start \(trouble)", "done"])
+        try runner.start(sample("Trouble"))
+        #expect(events == ["start \(trouble)", "loaded", "done"])
         let range = try #require(ranges.first)
         let code: AnyClass = try #require(NSClassFromString("TroubleMoon"))
         let method = try #require(class_getMethodImplementation(code, NSSelectorFromString("start")))
@@ -78,8 +82,43 @@ import Testing
         #expect(Bundle(url: moon)?.isLoaded == false)
     }
 
+    @Test func codeThatIsNotAMoonStaysLoaded() throws {
+        let name = "Stranger\(UUID().uuidString.replacing("-", with: ""))"
+        let moon = try copyOfCounter(setting: "NSPrincipalClass", to: name, code: """
+            #import <Foundation/Foundation.h>
+            @interface \(name) : NSObject
+            @end
+            @implementation \(name)
+            - (void)ping {}
+            @end
+            """)
+        var events: [String] = []
+        var ranges: [Range<UInt>] = []
+        runner.willRun = { action, _ in events.append(action) }
+        runner.didRun = { events.append("done") }
+        runner.didLoad = { _, range in
+            events.append("loaded")
+            ranges.append(range)
+        }
+        let refused: (any Error) -> Bool = { if case MoonError.noPrincipalClass = $0 { true } else { false } }
+
+        #expect { try runner.start(moon) } throws: { refused($0) }
+        #expect(events == ["start", "loaded", "done"])
+        #expect(runner.loadedVersion(of: "com.joaocasarin.orbit.copy") == AppVersion("0.0.1"))
+        let code: AnyClass = try #require(NSClassFromString(name))
+        let method = try #require(class_getMethodImplementation(code, NSSelectorFromString("ping")))
+        #expect(ranges.first?.contains(UInt(bitPattern: unsafeBitCast(method, to: Int.self))) == true)
+
+        let next = try copyOfCounter(setting: "CFBundleShortVersionString", to: "0.0.2")
+        #expect { try runner.start(next) } throws: { refused($0) }
+        #expect { try runner.cleanUp(next) } throws: { refused($0) }
+        #expect(Bundle(url: next)?.isLoaded == false)
+        #expect(events.count == 3)
+    }
+
     @Test func anUnknownContractThrows() throws {
         let moon = try copyOfCounter(setting: "OrbitContract", to: 99)
+        runner.willRun = { _, _ in Issue.record("a refused moon never runs") }
         #expect { try runner.start(moon) } throws: {
             if case MoonError.unsupportedContract(99) = $0 { true } else { false }
         }
@@ -105,7 +144,7 @@ import Testing
         Bundle.main.bundleURL.deletingLastPathComponent().appending(path: "\(name).moon")
     }
 
-    private func copyOfCounter(removingKey: String? = nil, setting key: String? = nil, to value: Any? = nil) throws -> URL {
+    private func copyOfCounter(removingKey: String? = nil, setting key: String? = nil, to value: Any? = nil, code: String? = nil) throws -> URL {
         let copy = temporary.appending(path: "\(UUID().uuidString).moon")
         try FileManager.default.copyItem(at: sample("Counter"), to: copy)
         let file = copy.appending(path: "Contents/Info.plist")
@@ -114,10 +153,20 @@ import Testing
         if let removingKey { info[removingKey] = nil }
         if let key { info[key] = value }
         try (info as NSDictionary).write(to: file)
-        let sign = try Process.run(URL(filePath: "/usr/bin/codesign"), arguments: ["-s", "-", "-f", copy.path])
-        sign.waitUntilExit()
-        #expect(sign.terminationStatus == 0)
+        if let code {
+            let source = temporary.appending(path: "\(UUID().uuidString).m")
+            try code.write(to: source, atomically: true, encoding: .utf8)
+            let executable = copy.appending(path: "Contents/MacOS/Counter")
+            try run("/usr/bin/xcrun", "clang", "-bundle", "-framework", "Foundation", "-o", executable.path, source.path)
+        }
+        try run("/usr/bin/codesign", "-s", "-", "-f", copy.path)
         return copy
+    }
+
+    private func run(_ tool: String, _ arguments: String...) throws {
+        let process = try Process.run(URL(filePath: tool), arguments: arguments)
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
     }
 
     private func removeSettings() {
