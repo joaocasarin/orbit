@@ -54,6 +54,7 @@ struct CatalogRowView: View {
                         .foregroundStyle(Color.orbitSecondary)
                         .layoutPriority(1)
                 }
+                .zIndex(1)
                 Text(moon.summary)
                     .font(.callout)
                     .foregroundStyle(Color.orbitSecondary)
@@ -82,7 +83,8 @@ struct CatalogRowView: View {
         Button {
             openURL(moon.repository)
         } label: {
-            Image(systemName: "arrow.up.right")
+            Label("View source on GitHub", systemImage: "arrow.up.right")
+                .labelStyle(.iconOnly)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(isOverSource ? Color.primary : .orbitSecondary)
                 .frame(width: 22, height: 22)
@@ -92,8 +94,9 @@ struct CatalogRowView: View {
         .softHover()
         .onHover { isOverSource = $0 }
         .help("View source on GitHub")
-        .accessibilityLabel("View source on GitHub")
         .padding(.vertical, -5)
+        .padding(.leading, 1)
+        .padding(.trailing, 2)
     }
 
     private func isTall(_ state: RowState) -> Bool {
