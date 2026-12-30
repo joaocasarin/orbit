@@ -9,6 +9,7 @@ final class OrbitWindow: NSObject, NSWindowDelegate {
         backing: .buffered, defer: true
     )
     private let model: OrbitModel
+    private var content = size
 
     init(model: OrbitModel) {
         self.model = model
@@ -33,8 +34,14 @@ final class OrbitWindow: NSObject, NSWindowDelegate {
     }
 
     func resize(to content: CGSize) {
-        guard let visible = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        self.content = content
+        // AppKit puts the old bottom-left corner back when a sheet closes, so a resize under one moves the window.
+        guard window.attachedSheet == nil, let visible = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
         window.setFrame(WindowFrame.fitting(content, from: window.frame, in: visible), display: true)
+    }
+
+    func windowDidEndSheet(_ notification: Notification) {
+        resize(to: content)
     }
 
     func windowWillClose(_ notification: Notification) {
