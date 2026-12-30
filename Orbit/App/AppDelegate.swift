@@ -5,11 +5,13 @@ nonisolated extension Logger {
     static let orbit = Logger(subsystem: "com.joaocasarin.orbit", category: "orbit")
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+@Observable final class AppDelegate: NSObject, NSApplicationDelegate {
     static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     private(set) var recovery: Recovery?
     private(set) var model: OrbitModel?
+
+    private var window: OrbitWindow?
 
     private let folders = Folders.standard
     private var lastRun: LastRun?
@@ -18,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var freezeWatch: FreezeWatch?
     private let crashLog = CrashLog(folder: Folders.standard.logs,
                                     reports: URL.libraryDirectory.appending(path: "Logs/DiagnosticReports"))
-    private lazy var log = EventLog { [weak self] in self?.session?.append($0) }
+    @ObservationIgnored private lazy var log = EventLog { [weak self] in self?.session?.append($0) }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         guard !Self.isTesting else { return }
@@ -51,6 +53,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         start(reason)
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        window?.show()
+        return false
+    }
+
+    func open(_ screen: Screen) {
+        model?.screen = screen
+        window?.show()
+    }
+
+    static func showAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel()
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         relauncher?.stop()
         log.write("Quitting")
@@ -80,6 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = makeModel(store: store, runner: runner)
         self.model = model
         watchForFreezes()
+        let window = OrbitWindow(model: model)
+        self.window = window
+        if reason != .login || recovery != nil { window.show() }
         Task { await model.look(quietly: true) }
         if let logFile, let lastRun, lastRun.end == .crash {
             Task { await crashLog.attachReport(to: logFile, since: lastRun.date) }

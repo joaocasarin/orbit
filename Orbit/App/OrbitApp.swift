@@ -4,26 +4,39 @@ import SwiftUI
 struct OrbitApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
-    @State private var opensAtLogin = LoginItem.isOn
-
     var body: some Scene {
         MenuBarExtra {
-            Button("About Orbit") {
-                NSApp.activate()
-                NSApp.orderFrontStandardAboutPanel()
-            }
-            Toggle("Open at Login", isOn: Binding(get: { opensAtLogin }, set: { _ in
-                LoginItem.toggle()
-                opensAtLogin = LoginItem.isOn
-            }))
+            Button("Open Orbit") { delegate.open(.main) }
+            Button("About Orbit", action: AppDelegate.showAbout)
             Divider()
+            let moons = delegate.model?.moons.filter { $0.state == .on } ?? []
+            if !moons.isEmpty {
+                ForEach(moons) { moon in
+                    Button {
+                        delegate.open(.moon(moon.id))
+                    } label: {
+                        Label { Text(moon.name) } icon: { Image(nsImage: menuIcon(moon.icon)) }
+                            .labelStyle(.titleAndIcon)
+                    }
+                }
+                Divider()
+            }
             Button("Quit Orbit") { NSApp.terminate(nil) }
         } label: {
             Image("MenuBarIcon", label: Text("Orbit"))
-                .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
-                    opensAtLogin = LoginItem.isOn
-                }
         }
         .menuBarExtraStyle(.menu)
+        .commands {
+            CommandGroup(replacing: .saveItem) {
+                Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+                    .keyboardShortcut("w")
+            }
+        }
+    }
+
+    private func menuIcon(_ icon: NSImage) -> NSImage {
+        let small = icon.copy() as! NSImage
+        small.size = CGSize(width: 16, height: 16)
+        return small
     }
 }
