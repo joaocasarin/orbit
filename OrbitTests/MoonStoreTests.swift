@@ -204,7 +204,11 @@ import Testing
     @Test func removingKeepsDataUnlessAsked() throws {
         let id = "com.joaocasarin.orbit.store-\(UUID().uuidString)"
         let moon = try copyOfCounter(id: id)
-        defer { UserDefaults.standard.removePersistentDomain(forName: id) }
+        // macOS writes an empty settings file seconds after the domain is removed, unless `defaults` asks for it first.
+        defer {
+            try? Process.run(URL(filePath: "/usr/bin/defaults"), arguments: ["delete", id]).waitUntilExit()
+            try? FileManager.default.removeItem(at: .libraryDirectory.appending(path: "Preferences/\(id).plist"))
+        }
         let data = folders.data.appending(path: id)
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         UserDefaults(suiteName: id)?.set(3, forKey: "count")
