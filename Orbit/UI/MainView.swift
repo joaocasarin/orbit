@@ -88,6 +88,7 @@ struct MainView: View {
         }
         .buttonStyle(.plain)
         .handPointer($isOverCenter)
+        .onDisappear { isOverCenter = false }
         .overlay {
             if model.hasNews {
                 Circle()
