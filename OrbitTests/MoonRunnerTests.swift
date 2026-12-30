@@ -140,10 +140,6 @@ import Testing
         #expect(info.screenSize == CGSize(width: 380, height: 460))
     }
 
-    private func sample(_ name: String) -> URL {
-        Bundle.main.bundleURL.deletingLastPathComponent().appending(path: "\(name).moon")
-    }
-
     private func copyOfCounter(removingKey: String? = nil, setting key: String? = nil, to value: Any? = nil, code: String? = nil) throws -> URL {
         let copy = temporary.appending(path: "\(UUID().uuidString).moon")
         try FileManager.default.copyItem(at: sample("Counter"), to: copy)
@@ -161,12 +157,6 @@ import Testing
         }
         try run("/usr/bin/codesign", "-s", "-", "-f", copy.path)
         return copy
-    }
-
-    private func run(_ tool: String, _ arguments: String...) throws {
-        let process = try Process.run(URL(filePath: tool), arguments: arguments)
-        process.waitUntilExit()
-        #expect(process.terminationStatus == 0)
     }
 
     private func removeSettings() {
