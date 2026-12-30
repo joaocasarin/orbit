@@ -64,7 +64,7 @@ nonisolated extension Logger {
     }
 
     static func showAbout() {
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel()
     }
 

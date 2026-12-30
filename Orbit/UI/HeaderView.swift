@@ -23,9 +23,9 @@ struct HeaderView<Trailing: View>: View {
                         .labelStyle(.iconOnly)
                         .font(.title3.bold())
                         .frame(width: 28, height: 28)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .contentShape(.rect)
                 .padding(.trailing, -2)
             }
             if let icon {
