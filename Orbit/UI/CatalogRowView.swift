@@ -26,6 +26,8 @@ struct CatalogRowView: View {
     @Environment(OrbitModel.self) private var model
     @Environment(\.openURL) private var openURL
 
+    @State private var isOverSource = false
+
     private let moon: CatalogMoon
     private let icon: NSImage
 
@@ -42,10 +44,11 @@ struct CatalogRowView: View {
                 .scaledToFit()
                 .frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text(moon.name)
                         .fontWeight(.semibold)
                         .help(moon.name)
+                    sourceButton
                     Text(model.rowVersion(moon).description)
                         .font(.subheadline)
                         .foregroundStyle(Color.orbitSecondary)
@@ -73,6 +76,24 @@ struct CatalogRowView: View {
         .padding(.leading, 10)
         .padding(.trailing, 12)
         .frame(height: isTall(state) ? 70 : 52)
+    }
+
+    private var sourceButton: some View {
+        Button {
+            openURL(moon.repository)
+        } label: {
+            Image(systemName: "arrow.up.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isOverSource ? Color.primary : .orbitSecondary)
+                .frame(width: 22, height: 22)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .softHover()
+        .onHover { isOverSource = $0 }
+        .help("View source on GitHub")
+        .accessibilityLabel("View source on GitHub")
+        .padding(.vertical, -5)
     }
 
     private func isTall(_ state: RowState) -> Bool {
