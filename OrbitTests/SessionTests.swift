@@ -7,7 +7,7 @@ final class SessionTests {
     private let session: Session
 
     init() throws {
-        session = try Session(folder: folder, orbit: "0.0.1 (1)")
+        session = try Session(folder: folder)
     }
 
     deinit {
@@ -33,7 +33,7 @@ final class SessionTests {
         session.close()
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["reopen"])
         #expect(lastRun == nil)
-        _ = try Session(folder: folder, orbit: "0.0.1 (1)")
+        _ = try Session(folder: folder)
         #expect(!FileManager.default.fileExists(atPath: session.reopenFile.path))
     }
 
@@ -47,10 +47,11 @@ final class SessionTests {
     @Test func theFirstAddressInsideAMoonIsTheSuspect() throws {
         session.loaded("a", 100..<200)
         session.loaded("b", 300..<400)
+        session.append("hello")
         try crash([50, 350, 150])
         #expect(lastRun?.end == .crash)
         #expect(lastRun?.suspect == "b")
-        #expect(lastRun?.events.contains("Orbit 0.0.1 (1)") == true)
+        #expect(lastRun?.events.contains("hello") == true)
         #expect(try #require(lastRun).started.timeIntervalSinceNow > -60)
     }
 
@@ -73,6 +74,13 @@ final class SessionTests {
         #expect(lastRun?.end == .freeze)
         #expect(lastRun?.suspect == "a")
         #expect(lastRun?.failedCleanUp == nil)
+    }
+
+    @Test func aFreezeWhileStartingAMoonSuspectsIt() {
+        session.began("start", "a")
+        session.setFrozen(true)
+        #expect(lastRun?.end == .freeze)
+        #expect(lastRun?.suspect == "a")
     }
 
     @Test func aFailedCleanUpIsRemembered() throws {

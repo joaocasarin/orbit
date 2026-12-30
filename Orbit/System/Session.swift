@@ -4,14 +4,13 @@ final class Session {
     private let folder: URL
     private var lines: [String] = []
 
-    init(folder: URL, orbit: String) throws {
+    init(folder: URL) throws {
         self.folder = folder
         let files = FileManager.default
         if files.fileExists(atPath: folder.path) { try files.removeItem(at: folder) }
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data().write(to: folder.appending(path: "images"))
         try Data().write(to: folder.appending(path: "events.log"))
-        append("Orbit \(orbit)")
     }
 
     var crashFile: URL { folder.appending(path: "crash") }
@@ -37,7 +36,6 @@ final class Session {
         )
     }
 
-    // The crash file holds raw addresses and may end in the middle of one.
     private static func moon(at crash: Data, images: String) -> String? {
         let moons = images.split(separator: "\n").compactMap { line -> (id: String, range: Range<UInt>)? in
             let parts = line.split(separator: " ")
