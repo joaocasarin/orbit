@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import SwiftUI
 import Synchronization
 import Testing
 @testable import Orbit
@@ -348,10 +349,69 @@ extension DownloadTests {
             #expect(model.moons.first?.state == .on)
         }
 
+        @Test func theRowShowsTheVersionOnDisk() async throws {
+            try serve([("Counter", "0.0.2")])
+            let model = makeModel()
+            await model.look(quietly: false)
+            #expect(try model.rowVersion(listed(counter, in: model)) == new)
+            try install(sample("Counter"), counter)
+            let installed = makeModel()
+            await installed.look(quietly: false)
+            #expect(try installed.rowVersion(listed(counter, in: installed)) == old)
+            await installed.download(counter)
+            #expect(try installed.rowVersion(listed(counter, in: installed)) == new)
+        }
+
+        @Test func aRowOnScreenFollowsItsMoon() async throws {
+            try serve([("Counter", "0.0.1")], hanging: true)
+            let model = makeModel()
+            await model.look(quietly: false)
+            let moon = try listed(counter, in: model)
+            let live = host(CatalogRowView(moon: moon).environment(model))
+            func shown() async throws -> Data {
+                let shown = try await picture(of: live)
+                #expect(try await shown == picture(of: host(CatalogRowView(moon: moon).environment(model))))
+                return shown
+            }
+            let available = try await shown()
+
+            let download = Task { await model.download(counter) }
+            let downloading = try await shown()
+            #expect(downloading != available)
+            model.remove(counter, deletingData: false)
+            await download.value
+            #expect(try await shown() == available)
+
+            try serve([("Counter", "0.0.1")])
+            await model.download(counter)
+            let installed = try await shown()
+            #expect(installed != available && installed != downloading)
+            model.turnOff(counter)
+            #expect(try await shown() == installed)
+            model.remove(counter, deletingData: false)
+            #expect(try await shown() == available)
+        }
+
         @Test func reopenIsPassedOn() {
             var reopened = false
             makeModel { reopened = true }.reopen()
             #expect(reopened)
+        }
+
+        private func host(_ view: some View) -> NSWindow {
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 356, height: 70), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: view.frame(width: 356, height: 70))
+            return window
+        }
+
+        private func picture(of window: NSWindow) async throws -> Data {
+            try await Task.sleep(for: .milliseconds(600))
+            let view = try #require(window.contentView)
+            view.layoutSubtreeIfNeeded()
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return try #require(bitmap.representation(using: .png, properties: [:]))
         }
 
         private func makeModel(recovery: Recovery? = nil, reopen: @escaping () -> Void = {}) -> OrbitModel {

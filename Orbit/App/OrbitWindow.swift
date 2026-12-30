@@ -51,7 +51,10 @@ private struct ScreenView: View {
             case .main:
                 MainView(model: model)
             case .find:
-                HeaderView(title: "Find Moons", icon: nil, back: back) {}
+                ZStack(alignment: .top) {
+                    FindMoonsView(model: model)
+                    HeaderView(title: "Find Moons", icon: nil, back: back) {}
+                }
             case .moon(let id):
                 let moon = model.moons.first { $0.id == id }
                 HeaderView(title: moon?.name, icon: moon?.icon, back: back) {}

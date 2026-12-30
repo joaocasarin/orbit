@@ -4,6 +4,8 @@ import Observation
 struct Moon: Identifiable, Equatable {
     enum State { case on, off, waitsForReopening, needsNewVersion }
 
+    static let missingIcon = NSImage(systemSymbolName: "moon.fill", accessibilityDescription: nil)!
+
     let id, name: String
     let icon: NSImage
     let state: State
@@ -72,6 +74,11 @@ enum CatalogState: Equatable {
             moon, record: record(moon.id), loaded: runner.loadedVersion(of: moon.id),
             download: downloads[moon.id], orbit: orbit
         )
+    }
+
+    func rowVersion(_ moon: CatalogMoon) -> AppVersion {
+        _ = moons
+        return record(moon.id).map { $0.nextVersion ?? $0.version } ?? moon.version
     }
 
     func look(quietly: Bool) async {
@@ -292,7 +299,7 @@ enum CatalogState: Equatable {
         return Moon(
             id: record.id,
             name: info?.name ?? url?.deletingPathExtension().lastPathComponent ?? record.id,
-            icon: icon ?? NSImage(systemSymbolName: "moon.fill", accessibilityDescription: nil)!,
+            icon: icon ?? Moon.missingIcon,
             state: state,
             screenSize: info?.screenSize ?? MoonInfo.minimumScreen
         )
