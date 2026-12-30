@@ -87,7 +87,10 @@ struct MainView: View {
             .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .handPointer($isOverCenter)
+        .pointerStyle(.link)
+        .onContinuousHover { phase in
+            isOverCenter = if case .active(let point) = phase { hypot(point.x - 52, point.y - 52) <= 52 } else { false }
+        }
         .onDisappear { isOverCenter = false }
         .overlay {
             if model.hasNews {
