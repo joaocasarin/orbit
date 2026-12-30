@@ -60,6 +60,7 @@ private struct ScreenView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.orbitWindow)
         .ignoresSafeArea()
+        .environment(model)
     }
 
     private func back() {
