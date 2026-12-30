@@ -54,12 +54,23 @@ func read(_ zip: URL, from base: URL) throws -> CatalogMoon {
         throw Failure("\(zip.lastPathComponent): Icon.png must be at least 144 x 144 px")
     }
 
+    func value(_ key: String, matching pattern: Regex<Substring>, _ rule: String) throws -> String {
+        let text: String = try value(key)
+        guard text.wholeMatch(of: pattern) != nil else {
+            throw Failure("\(zip.lastPathComponent): \(key) \"\(text)\" \(rule)")
+        }
+        return text
+    }
+    let version = #/[0-9]+(?:\.[0-9]+)*/#.regex
+    let numbers = "must be numbers and dots"
+
     return CatalogMoon(
-        id: try value("CFBundleIdentifier"),
+        id: try value("CFBundleIdentifier", matching: #/com\.joaocasarin\.orbit\.[A-Za-z0-9-]+/#.regex,
+                      "must be com.joaocasarin.orbit.<name>"),
         name: try value("CFBundleDisplayName"),
         summary: try value("OrbitSummary"),
-        version: try value("CFBundleShortVersionString"),
-        minimumOrbit: try value("OrbitMinimumVersion"),
+        version: try value("CFBundleShortVersionString", matching: version, numbers),
+        minimumOrbit: try value("OrbitMinimumVersion", matching: version, numbers),
         icon: icon,
         download: base.appending(path: zip.lastPathComponent),
         sha256: SHA256.hash(data: try Data(contentsOf: zip)).map { String(format: "%02x", $0) }.joined()
@@ -71,7 +82,10 @@ func sign(with keyPath: String, to output: String, base: String, zips: [String])
           let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: raw) else {
         throw Failure("\(keyPath) is not a private key")
     }
-    guard let base = URL(string: base) else { throw Failure("\(base) is not a URL") }
+    guard let base = URL(string: base),
+          base.scheme == "https" || base.scheme == "http" && base.host() == "localhost" else {
+        throw Failure("\(base) must be https, or http on localhost")
+    }
     let moons = try zips.map { try read(URL(filePath: $0), from: base) }
     let payload = try JSONEncoder().encode(["moons": moons])
     try JSONEncoder().encode(["payload": payload, "signature": key.signature(for: payload)])
