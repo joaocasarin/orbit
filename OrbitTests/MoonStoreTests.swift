@@ -138,7 +138,7 @@ import Testing
     @Test func otherFoldersInStagingAreLeftAlone() throws {
         let other = staging.appending(path: "other")
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
-        try install("Counter", counter, old)
+        let counter = try installCopy()
         try store.remove(counter, deletingData: true)
         #expect(contents(staging) == ["other"])
         _ = MoonStore(folders: folders)
@@ -159,7 +159,7 @@ import Testing
     }
 
     @Test func aRemoveThatCannotBeSavedChangesNothing() throws {
-        try install("Counter", counter, old)
+        let counter = try installCopy()
         let data = folders.data.appending(path: counter)
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         try Data().write(to: data.appending(path: "file"))
@@ -181,7 +181,7 @@ import Testing
     }
 
     @Test func aRemoveThatCannotMoveTheDataCanBeRetried() throws {
-        try install("Counter", counter, old)
+        let counter = try installCopy()
         let data = folders.data.appending(path: counter)
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: data.path)
@@ -244,6 +244,12 @@ import Testing
     private func install(_ name: String, _ id: String, _ version: AppVersion, loaded: AppVersion? = nil) throws {
         let moon = version == old ? sample(name) : try copyOfCounter(id: id, version: version.description)
         try store.install(archive: archive(of: moon), id: id, version: version, loadedVersion: loaded)
+    }
+
+    private func installCopy() throws -> String {
+        let id = "com.joaocasarin.orbit.store-\(UUID().uuidString)"
+        try store.install(archive: archive(of: copyOfCounter(id: id)), id: id, version: old, loadedVersion: nil)
+        return id
     }
 
     private func copyOfCounter(id: String, version: String = "0.0.1") throws -> URL {

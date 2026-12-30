@@ -37,9 +37,12 @@ import Testing
         window.contentView = NSHostingView(rootView: Screen(model: model))
         defer { window.contentView = nil }
         func shows() async throws -> Bool {
-            window.contentView?.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(200))
-            return model.viewController(for: counter)?.view.window === window
+            for _ in 0..<100 {
+                window.contentView?.layoutSubtreeIfNeeded()
+                if model.viewController(for: counter)?.view.window === window { return true }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            return false
         }
         #expect(try await shows())
 

@@ -8,25 +8,22 @@ import Testing
     private let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     private let dataFolder: URL
     private let runner: MoonRunner
-    private var saved: [String: [String: Any]] = [:]
 
     init() throws {
         dataFolder = temporary.appending(path: "Data")
         runner = MoonRunner(dataFolder: dataFolder, log: { _, _ in })
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-        for id in [counter, trouble] { saved[id] = UserDefaults.standard.persistentDomain(forName: id) }
-        removeSettings()
     }
 
     isolated deinit {
         runner.stopAll()
-        removeSettings()
-        for (id, settings) in saved { UserDefaults.standard.setPersistentDomain(settings, forName: id) }
         try? FileManager.default.removeItem(at: temporary)
     }
 
     @Test func runsAMoonAndKeepsItsSettings() throws {
-        UserDefaults(suiteName: counter)?.set(3, forKey: "count")
+        let settings = try #require(UserDefaults(suiteName: counter))
+        settings.set(3, forKey: "testValue")
+        defer { settings.removeObject(forKey: "testValue") }
         try runner.start(sample("Counter"))
         #expect(runner.isRunning(counter))
         #expect(runner.loadedVersion(of: counter) == AppVersion("0.0.1"))
@@ -36,7 +33,7 @@ import Testing
         #expect(runner.viewController(for: counter) == nil)
         try runner.start(sample("Counter"))
         #expect(runner.isRunning(counter))
-        #expect(UserDefaults(suiteName: counter)?.integer(forKey: "count") == 3)
+        #expect(UserDefaults(suiteName: counter)?.integer(forKey: "testValue") == 3)
     }
 
     @Test func keepsOneViewControllerPerRun() throws {
@@ -170,9 +167,5 @@ import Testing
         }
         try run("/usr/bin/codesign", "-s", "-", "-f", copy.path)
         return copy
-    }
-
-    private func removeSettings() {
-        for id in [counter, trouble] { UserDefaults.standard.removePersistentDomain(forName: id) }
     }
 }
