@@ -1,7 +1,7 @@
 import AppKit
 import OSLog
 
-extension Logger {
+nonisolated extension Logger {
     static let orbit = Logger(subsystem: "com.joaocasarin.orbit", category: "orbit")
 }
 
@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var session: Session?
     private var runner: MoonRunner?
     private var relauncher: Relauncher?
+    private var freezeWatch: FreezeWatch?
     private let crashLog = CrashLog(folder: Folders.standard.logs,
                                     reports: URL.libraryDirectory.appending(path: "Logs/DiagnosticReports"))
     private lazy var log = EventLog { [weak self] in self?.session?.append($0) }
@@ -53,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         runner?.stopAll()
+        freezeWatch?.stop()
         log.write("Quitting")
         session?.close()
     }
@@ -77,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let url = store.bundleURL(for: record) else { continue }
             attempt("Start \(record.id) \(record.version)") { try runner.start(url) }
         }
+        watchForFreezes()
         if let logFile, let lastRun, lastRun.end == .crash {
             Task { await crashLog.attachReport(to: logFile, since: lastRun.started) }
         }
@@ -104,6 +107,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try? await Task.sleep(for: .seconds(60))
             relauncher.watch()
         }
+    }
+
+    private func watchForFreezes() {
+        let freezeWatch = FreezeWatch { [session, log] frozen in
+            session?.setFrozen(frozen)
+            if frozen {
+                Logger.orbit.error("Not responding")
+            } else {
+                Task { @MainActor in log.problem("Stopped responding for a while, then recovered") }
+            }
+        }
+        freezeWatch.start()
+        self.freezeWatch = freezeWatch
     }
 
     private func recover(from run: LastRun, store: MoonStore, runner: MoonRunner) {
