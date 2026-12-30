@@ -13,6 +13,10 @@ struct MoonInfo: Equatable, Identifiable {
     let screenSize: CGSize
     let contract: Int
 
+    static func isValidID(_ id: String) -> Bool {
+        id.wholeMatch(of: /com\.joaocasarin\.orbit\.[A-Za-z0-9-]+/) != nil
+    }
+
     init(bundle: Bundle) throws {
         func value<Value>(_ key: String, as type: Value.Type = Value.self) throws -> Value {
             guard let value = bundle.object(forInfoDictionaryKey: key) as? Value else { throw MoonError.badInfo(key) }
@@ -24,7 +28,7 @@ struct MoonInfo: Equatable, Identifiable {
         }
 
         id = try value("CFBundleIdentifier")
-        guard id.wholeMatch(of: /com\.joaocasarin\.orbit\.[A-Za-z0-9-]+/) != nil else {
+        guard Self.isValidID(id) else {
             throw MoonError.badInfo("CFBundleIdentifier")
         }
         name = try value("CFBundleDisplayName")
