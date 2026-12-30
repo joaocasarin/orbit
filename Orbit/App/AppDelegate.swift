@@ -8,8 +8,30 @@ extension Logger {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
+    private(set) var recovery: Recovery?
+
+    private let folders = Folders.standard
+    private var lastRun: LastRun?
+    private var session: Session?
+    private var runner: MoonRunner?
+    private var relauncher: Relauncher?
+    private lazy var log = EventLog { [weak self] in self?.session?.append($0) }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
-        guard !Self.isTesting, let id = Bundle.main.bundleIdentifier,
+        guard !Self.isTesting else { return }
+        quitIfAlreadyOpen()
+        lastRun = Session.lastRun(in: folders.session)
+        do {
+            session = try Session(folder: folders.session)
+        } catch {
+            log.problem("Session record: \(error)")
+        }
+        // Before anything starts a thread: only threads started afterwards can record a stack overflow.
+        session?.catchCrashes()
+    }
+
+    private func quitIfAlreadyOpen() {
+        guard let id = Bundle.main.bundleIdentifier,
               let openCopy = NSRunningApplication.runningApplications(withBundleIdentifier: id)
                 .first(where: { $0 != .current }),
               let url = openCopy.bundleURL
@@ -24,6 +46,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let startedAsLoginItem = event?.eventID == kAEOpenApplication
             && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         let reason = LaunchReason.current(arguments: CommandLine.arguments, startedAsLoginItem: startedAsLoginItem)
-        Logger.orbit.notice("Opened: \(reason.rawValue, privacy: .public)")
+        start(reason)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        runner?.stopAll()
+        log.write("Quitting")
+        session?.close()
+    }
+
+    private func start(_ reason: LaunchReason) {
+        let info = Bundle.main.infoDictionary
+        log.write("Opened: \(reason.rawValue), Orbit \(info?["CFBundleShortVersionString"] ?? "") (\(info?["CFBundleVersion"] ?? ""))")
+        watchForCrashes(reason)
+
+        let runner = MoonRunner(dataFolder: folders.data) { [log] in log.write($0, source: $1) }
+        runner.willRun = { [session] in session?.began($0, $1) }
+        runner.didRun = { [session] in session?.ended() }
+        runner.didLoad = { [session] in session?.loaded($0, $1) }
+        self.runner = runner
+
+        let store = MoonStore(folders: folders)
+        attempt("Apply new versions") { try store.applyNextVersions() }
+        if let lastRun { recover(from: lastRun, store: store, runner: runner) }
+        for record in store.records where record.isOn && recovery?.turnOff.contains(record.id) != true {
+            guard let url = store.bundleURL(for: record) else { continue }
+            attempt("Start \(record.id) \(record.version)") { try runner.start(url) }
+        }
+    }
+
+    private func watchForCrashes(_ reason: LaunchReason) {
+        guard let session else { return }
+        let relauncher = Relauncher(session: session)
+        self.relauncher = relauncher
+        guard reason == .crash else { return relauncher.watch() }
+        Task {
+            try? await Task.sleep(for: .seconds(60))
+            relauncher.watch()
+        }
+    }
+
+    private func recover(from run: LastRun, store: MoonStore, runner: MoonRunner) {
+        let recovery = Recovery.after(run, records: store.records)
+        self.recovery = recovery
+        log.problem("Last run ended in a \(run.end). Suspect: \(recovery.suspect ?? "not found")")
+        for id in recovery.turnOff {
+            attempt("Turn off \(id)") { try store.setOn(false, id: id) }
+        }
+        // Only moons saved as off: a crash in the clean up must not repeat at every start.
+        for record in store.records where recovery.cleanUp.contains(record.id) && !record.isOn {
+            guard let url = store.bundleURL(for: record) else { continue }
+            attempt("Clean up \(record.id) \(record.version)") { try runner.cleanUp(url) }
+        }
+    }
+
+    private func attempt(_ action: String, _ body: () throws -> Void) {
+        do {
+            try body()
+            log.write(action)
+        } catch {
+            log.problem("\(action): \(error)")
+        }
     }
 }
