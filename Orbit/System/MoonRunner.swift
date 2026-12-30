@@ -33,10 +33,6 @@ final class MoonRunner {
         running.removeValue(forKey: id)?.stop()
     }
 
-    func stopAll() {
-        running.keys.forEach(stop)
-    }
-
     func cleanUp(_ bundleURL: URL) throws {
         let (bundle, info) = try open(bundleURL)
         try run("cleanUp", bundle, info) { $0.cleanUp() }

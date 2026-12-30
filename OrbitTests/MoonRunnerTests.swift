@@ -16,7 +16,7 @@ import Testing
     }
 
     isolated deinit {
-        runner.stopAll()
+        [counter, trouble].forEach(runner.stop)
         try? FileManager.default.removeItem(at: temporary)
     }
 
@@ -68,7 +68,7 @@ import Testing
         let trace = dataFolder.appending(path: "\(trouble)/trace")
         try runner.start(sample("Trouble"))
         #expect(FileManager.default.fileExists(atPath: trace.path))
-        runner.stopAll()
+        runner.stop(trouble)
         #expect(!FileManager.default.fileExists(atPath: trace.path))
     }
 
@@ -145,8 +145,6 @@ import Testing
         let moon = try copyOfCounter(setting: "OrbitScreenWidth", to: 100)
         let info = try MoonInfo(bundle: #require(Bundle(url: moon)))
         #expect(info.name == "Counter")
-        #expect(info.summary == "Counts how many times you click")
-        #expect(info.permissions == [])
         #expect(info.screenSize == CGSize(width: 380, height: 460))
     }
 

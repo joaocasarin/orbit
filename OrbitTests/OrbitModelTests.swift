@@ -28,7 +28,7 @@ extension DownloadTests {
         }
 
         isolated deinit {
-            runners.forEach { $0.stopAll() }
+            runners.forEach { runner in [counter, trouble].forEach(runner.stop) }
             try? FileManager.default.removeItem(at: temporary)
         }
 

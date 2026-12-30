@@ -65,7 +65,7 @@ struct CrashLog {
             return (url, date)
         }
         return newer.sorted { $0.date < $1.date }.lazy.compactMap { report -> Data? in
-            guard let text = try? Data(contentsOf: report.url), let header = text.split(separator: 10).first,
+            guard let text = try? Data(contentsOf: report.url), let header = text.split(separator: 10, maxSplits: 1).first,
                   let fields = try? JSONSerialization.jsonObject(with: header) as? [String: Any],
                   fields["bundleID"] as? String == Bundle.main.bundleIdentifier
             else { return nil }

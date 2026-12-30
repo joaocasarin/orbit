@@ -8,7 +8,7 @@ nonisolated extension Logger {
 @Observable final class AppDelegate: NSObject, NSApplicationDelegate {
     static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
-    private(set) var recovery: Recovery?
+    private var recovery: Recovery?
     private(set) var model: OrbitModel?
 
     private var window: OrbitWindow?
