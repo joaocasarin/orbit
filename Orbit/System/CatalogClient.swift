@@ -15,8 +15,10 @@ final class CatalogClient {
     private let key: Data
     private let session: URLSession
     private let log: EventLog
+    private let maximumDownload: Int64
 
-    init(url: URL, key: Data, session: URLSession, log: EventLog) {
+    init(url: URL, key: Data, session: URLSession, log: EventLog, maximumDownload: Int64 = 200_000_000) {
+        self.maximumDownload = maximumDownload
         self.url = url
         self.key = key
         self.session = session
@@ -25,10 +27,14 @@ final class CatalogClient {
 
     func fetch() async throws -> Catalog {
         try await logged("catalog", from: url) { check in
-            let (data, response) = try await session.data(for: request(url))
+            let (bytes, response) = try await session.bytes(for: request(url))
+            defer { bytes.task.cancel() }
             try check(response)
-            guard data.count <= 10_000_000 else { throw CatalogError.badFormat }
-            return try Catalog(signed: data, key: key)
+            let file = temporaryFile()
+            defer { try? FileManager.default.removeItem(at: file) }
+            let size = response.expectedContentLength
+            _ = try await Self.save(bytes, of: size, upTo: 10_000_000, to: file) { _ in }
+            return try Catalog(signed: Data(contentsOf: file), key: key)
         }
     }
 
@@ -37,10 +43,10 @@ final class CatalogClient {
             let (bytes, response) = try await session.bytes(for: request(moon.download))
             defer { bytes.task.cancel() }
             try check(response)
-            let file = FileManager.default.temporaryDirectory.appending(path: "moon-\(UUID().uuidString).zip")
+            let file = temporaryFile()
             do {
                 let size = response.expectedContentLength
-                let sha256 = try await Self.save(bytes, of: size, to: file, progress: progress)
+                let sha256 = try await Self.save(bytes, of: size, upTo: maximumDownload, to: file, progress: progress)
                 guard sha256 == moon.sha256 else { throw MoonError.badChecksum }
                 try Task.checkCancellation()
             } catch {
@@ -54,6 +60,10 @@ final class CatalogClient {
 
     private func request(_ url: URL) -> URLRequest {
         URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+    }
+
+    private func temporaryFile() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: "moon-\(UUID().uuidString)")
     }
 
     private func logged<Value>(
@@ -82,8 +92,11 @@ final class CatalogClient {
     }
 
     @concurrent private nonisolated static func save(
-        _ bytes: URLSession.AsyncBytes, of size: Int64, to file: URL, progress: @MainActor (Double) -> Void
+        _ bytes: URLSession.AsyncBytes, of size: Int64, upTo limit: Int64, to file: URL,
+        progress: @MainActor (Double) -> Void
     ) async throws -> String {
+        let tooLarge = URLError(.dataLengthExceedsMaximum)
+        guard size <= limit else { throw tooLarge }
         try Data().write(to: file)
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
@@ -91,9 +104,10 @@ final class CatalogClient {
         var buffer: [UInt8] = []
         var written: Int64 = 0
         func flush() throws {
+            written += Int64(buffer.count)
+            guard written <= limit else { throw tooLarge }
             try handle.write(contentsOf: buffer)
             hash.update(data: buffer)
-            written += Int64(buffer.count)
             buffer.removeAll(keepingCapacity: true)
         }
         for try await byte in bytes {

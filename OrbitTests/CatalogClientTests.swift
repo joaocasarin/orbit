@@ -45,7 +45,9 @@ private final class Lines {
 private let chunks = (0..<4).map { Data(repeating: $0, count: 200_000) }
 private let checksum = SHA256.hash(data: chunks.reduce(Data(), +)).map { String(format: "%02x", $0) }.joined()
 
-private func client(_ answer: Stub.Answer, lines: Lines = Lines()) -> CatalogClient {
+private func client(
+    _ answer: Stub.Answer, lines: Lines = Lines(), maximumDownload: Int64 = 200_000_000
+) -> CatalogClient {
     Stub.answer = answer
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [Stub.self]
@@ -53,7 +55,8 @@ private func client(_ answer: Stub.Answer, lines: Lines = Lines()) -> CatalogCli
         url: URL(string: "https://example.com/catalog.json?token=secret")!,
         key: signingKey.publicKey.rawRepresentation,
         session: URLSession(configuration: configuration),
-        log: EventLog { lines.all.append($0) }
+        log: EventLog { lines.all.append($0) },
+        maximumDownload: maximumDownload
     )
 }
 
@@ -74,9 +77,29 @@ private func downloads() throws -> Set<String> {
         #expect(catalog.moons.map(\.name) == ["a"])
     }
 
-    @Test func aHugeCatalogIsRefused() async {
-        let client = client(.init(chunks: [Data(count: 10_000_001)]))
-        await #expect(throws: CatalogError.badFormat) { try await client.fetch() }
+    @Test(.timeLimit(.minutes(1))) func anEndlessCatalogIsRefused() async throws {
+        let before = try downloads()
+        let client = client(.init(chunks: [Data(count: 10_100_000)], sendsSize: false, hangs: true))
+        await #expect { try await client.fetch() } throws: { ($0 as? URLError)?.code == .dataLengthExceedsMaximum }
+        #expect(try downloads() == before)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func anEndlessDownloadIsRefused() async throws {
+        let before = try downloads()
+        let client = client(.init(chunks: chunks, sendsSize: false, hangs: true), maximumDownload: 100_000)
+        let moon = try moon()
+        await #expect { try await client.download(moon) { _ in } } throws: {
+            ($0 as? URLError)?.code == .dataLengthExceedsMaximum
+        }
+        #expect(try downloads() == before)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func anAnnouncedOversizeIsRefusedAtOnce() async throws {
+        let client = client(.init(chunks: chunks, hangs: true), maximumDownload: 100_000)
+        let moon = try moon()
+        await #expect { try await client.download(moon) { _ in } } throws: {
+            ($0 as? URLError)?.code == .dataLengthExceedsMaximum
+        }
     }
 
     @Test func aDownloadGivesTheCheckedFile() async throws {
