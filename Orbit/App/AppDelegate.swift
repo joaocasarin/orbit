@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        relauncher?.stop()
         runner?.stopAll()
         freezeWatch?.stop()
         log.write("Quitting")

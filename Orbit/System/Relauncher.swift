@@ -3,7 +3,8 @@ import OSLog
 
 final class Relauncher {
     private let session: Session
-    private var pipe: Pipe?
+    private var shell: Process?
+    private var isStopped = false
 
     init(session: Session) {
         self.session = session
@@ -12,7 +13,7 @@ final class Relauncher {
     // The shell waits for the pipe to close, which happens however Orbit ends. The files left in the session
     // then say whether to open Orbit again.
     func watch() {
-        guard pipe == nil else { return }
+        guard shell == nil, !isStopped else { return }
         let pipe = Pipe()
         _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETFD, FD_CLOEXEC)
         let script = """
@@ -25,10 +26,16 @@ final class Relauncher {
         shell.standardInput = pipe
         do {
             try shell.run()
-            self.pipe = pipe
+            self.shell = shell
         } catch {
             Logger.orbit.error("Relauncher: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    func stop() {
+        guard !FileManager.default.fileExists(atPath: session.reopenFile.path) else { return }
+        isStopped = true
+        shell?.terminate()
     }
 
     func reopen() {
