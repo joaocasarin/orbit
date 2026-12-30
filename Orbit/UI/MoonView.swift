@@ -51,6 +51,7 @@ struct MoonView: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
         }
+        .clipped()
         .padding(.top, HeaderView<EmptyView>.height)
     }
 

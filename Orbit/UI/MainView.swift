@@ -68,6 +68,7 @@ struct MainView: View {
             }
             .padding(.top, 58 - HeaderView<EmptyView>.height)
         }
+        .clipped()
         .padding(.top, HeaderView<EmptyView>.height)
     }
 

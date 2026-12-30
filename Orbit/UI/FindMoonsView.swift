@@ -41,6 +41,7 @@ struct FindMoonsView: View {
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(colorScheme == .light ? Color.orbitSeparator : .clear))
             .padding([.horizontal, .bottom], 12)
         }
+        .clipped()
         .padding(.top, HeaderView<EmptyView>.height)
     }
 
