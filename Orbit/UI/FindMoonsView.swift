@@ -7,6 +7,8 @@ struct FindMoonsView: View {
 
     var body: some View {
         switch model.catalog {
+        case .loaded(let catalog) where catalog.moons.isEmpty:
+            message("moon", "No moons yet", "Try again later. The ones you have still work.")
         case .loaded(let catalog):
             list(catalog.moons)
         case .none, .loading:
