@@ -25,6 +25,8 @@ jobs:
     env:
       # The image's default Xcode is 27.1; the project is built with 27.3.
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      # xcodebuild hands this one to the tests, which run clang.
+      TEST_RUNNER_DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
