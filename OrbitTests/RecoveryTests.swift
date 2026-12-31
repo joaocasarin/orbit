@@ -4,7 +4,7 @@ import Testing
 
 struct RecoveryTests {
     private func records(_ moons: (String, Bool)...) -> [MoonRecord] {
-        moons.map { MoonRecord(id: $0.0, version: AppVersion("1")!, nextVersion: nil, isOn: $0.1) }
+        moons.map { MoonRecord(id: $0.0, version: AppVersion("0.0.1")!, nextVersion: nil, isOn: $0.1) }
     }
 
     private func run(suspect: String?, failedCleanUp: String? = nil) -> LastRun {

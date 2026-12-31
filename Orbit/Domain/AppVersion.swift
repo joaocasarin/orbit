@@ -4,9 +4,8 @@ nonisolated struct AppVersion: Comparable, Hashable, Codable, CustomStringConver
 
     init?(_ text: String) {
         let parts = text.split(separator: ".", omittingEmptySubsequences: false)
-        var numbers = parts.compactMap { $0.allSatisfy(\.isWholeNumber) ? Int($0) : nil }
-        guard numbers.count == parts.count, !numbers.isEmpty else { return nil }
-        while numbers.last == 0 { numbers.removeLast() }
+        let numbers = parts.compactMap { $0.allSatisfy(\.isWholeNumber) ? Int($0) : nil }
+        guard numbers.count == parts.count, numbers.count == 3 else { return nil }
         description = text
         self.numbers = numbers
     }

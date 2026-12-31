@@ -117,7 +117,7 @@ nonisolated extension Logger {
             session: URLSession(configuration: configuration),
             log: log
         )
-        let orbit = AppVersion(info?["CFBundleShortVersionString"] as? String ?? "") ?? AppVersion("0")!
+        let orbit = AppVersion(info?["CFBundleShortVersionString"] as? String ?? "") ?? AppVersion("0.0.0")!
         return OrbitModel(
             store: store, runner: runner, client: client, log: log, recovery: recovery,
             defaults: .standard, orbit: orbit

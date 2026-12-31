@@ -126,13 +126,13 @@ Loaded code can't be replaced in a running process. If the old version ran since
 |---|---|---|---|
 | `CFBundleIdentifier` | String | `com.octocat.orbit.awake` | The moon's ID: `com.<your GitHub username>.orbit.<moon's name>`. The name has only letters, numbers and hyphens. Never change the ID: settings and files depend on it |
 | `CFBundleDisplayName` | String | `Awake` | The name on every screen. Long names are cut with "…" |
-| `CFBundleShortVersionString` | String | `0.0.1` | The version. Numbers and dots only, so `1.0-beta` is refused |
+| `CFBundleShortVersionString` | String | `0.0.1` | The version, always `x.y.z`: three numbers, so `1.0` and `1.0.0-beta` are refused |
 | `NSPrincipalClass` | String | `AwakeMoon` | The name in your class's `@objc(...)` |
 | `OrbitContract` | Integer | `1` | The version of the contract the moon was built for. Orbit accepts only `1` today |
 | `OrbitScreenWidth` | Number | `380` | Width of your screen, in points. Values under 380 become 380 |
 | `OrbitScreenHeight` | Number | `396` | Height of your screen, without the header. Values under 396 become 396 |
 | `OrbitSummary` | String | `Keeps your Mac awake` | The one-line description in Find Moons |
-| `OrbitMinimumVersion` | String | `0.0.1` | The oldest Orbit that can download the moon |
+| `OrbitMinimumVersion` | String | `0.0.1` | The oldest Orbit that can download the moon, also `x.y.z` |
 | `OrbitPermissions` | Array | empty | The macOS permissions the moon needs. Leave it empty for now, as explained in [Rules](#rules) |
 
 All of them are required. The app reads the first seven from the bundle. The catalog script checks the bundle too, and it is the one that reads `OrbitSummary` and `OrbitMinimumVersion`.

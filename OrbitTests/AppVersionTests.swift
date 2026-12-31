@@ -5,15 +5,12 @@ import Testing
 struct AppVersionTests {
     @Test func comparesByNumber() throws {
         #expect(try #require(AppVersion("0.0.10")) > #require(AppVersion("0.0.9")))
-        #expect(AppVersion("0.2") == AppVersion("0.2.0"))
-        #expect(AppVersion("1.x") == nil)
+        #expect(AppVersion("0.2") == nil)
+        #expect(AppVersion("0.0.2.0") == nil)
+        #expect(AppVersion("1.0.x") == nil)
         #expect(AppVersion("") == nil)
         #expect(AppVersion("1..0") == nil)
-        #expect(AppVersion("-1") == nil)
-    }
-
-    @Test func equalVersionsHashAlike() throws {
-        #expect(Set([try #require(AppVersion("0.2")), try #require(AppVersion("0.2.0"))]).count == 1)
+        #expect(AppVersion("-1.0.0") == nil)
     }
 
     @Test func isCodedAsAString() throws {

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 version="${1:-}"
 fail() { echo "error: $*" >&2; exit 1; }
-[[ "$version" =~ ^[0-9]+(\.[0-9]+){1,2}(-beta\.[0-9]+)?$ ]] || fail "version must look like 1.0.1 or 1.0.1-beta.1, got '$version'"
+[[ "$version" =~ ^[0-9]+(\.[0-9]+){2}(-beta\.[0-9]+)?$ ]] || fail "version must look like 1.0.1 or 1.0.1-beta.1, got '$version'"
 [[ "${ORBIT_CATALOG_KEY:-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || fail "ORBIT_CATALOG_KEY must be the catalog's public key"
 
 # Orbit compares its version with the one each moon needs, so the app gets only the numbers: no -beta.1.
