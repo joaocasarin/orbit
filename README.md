@@ -17,9 +17,6 @@ You pick the moons you want from a list. A moon opens in Orbit's window and work
 
 ## Install
 
-> [!NOTE]
-> Orbit has no release yet, so the link below doesn't have a file to download. Until the first one is out, you can [run it in Xcode](#run-in-xcode).
-
 You need a Mac with Apple silicon and macOS 15 or later.
 
 1. Open the [latest release](https://github.com/joaocasarin/orbit/releases/latest) and download the file that ends in `.dmg`, under **Assets**.
