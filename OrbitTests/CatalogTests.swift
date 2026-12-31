@@ -71,6 +71,11 @@ struct CatalogTests {
         #expect(catalog.moons.map(\.name) == ["d"])
     }
 
+    @Test func moonsFromOtherGitHubUsersAreListed() throws {
+        let catalog = try open(signed(["moons": [entry("a", ["id": "com.octo-cat1.orbit.a"])]]))
+        #expect(catalog.moons.map(\.id) == ["com.octo-cat1.orbit.a"])
+    }
+
     @Test func theDownloadComesFromTheRepository() throws {
         let moon = try #require(try open(signed(["moons": [entry("a", ["version": "0.0.2"])]])).moons.first)
         #expect(moon.repository.absoluteString == "https://example.com/a")

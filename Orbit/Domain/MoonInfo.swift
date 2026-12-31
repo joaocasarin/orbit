@@ -13,7 +13,7 @@ struct MoonInfo {
     let contract: Int
 
     static func isValidID(_ id: String) -> Bool {
-        id.wholeMatch(of: /com\.joaocasarin\.orbit\.[A-Za-z0-9-]+/) != nil
+        id.wholeMatch(of: /com\.[A-Za-z0-9-]+\.orbit\.[A-Za-z0-9-]+/) != nil
     }
 
     init(bundle: Bundle) throws {

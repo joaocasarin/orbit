@@ -135,7 +135,10 @@ import Testing
         #expect(Bundle(url: moon)?.isLoaded == false)
     }
 
-    @Test(arguments: ["com.example.counter", "com.joaocasarin.orbit.", "com.joaocasarin.orbit.a/../../b"])
+    @Test(arguments: [
+        "com.example.counter", "com.joaocasarin.orbit.", "com.joaocasarin.orbit.a/../../b",
+        "com..orbit.a", "com.a/../../b.orbit.c",
+    ])
     func anIDOutsideOrbitThrows(id: String) throws {
         let moon = try copyOfCounter(setting: "CFBundleIdentifier", to: id)
         #expect(throws: MoonError.self) { try MoonInfo(bundle: #require(Bundle(url: moon))) }

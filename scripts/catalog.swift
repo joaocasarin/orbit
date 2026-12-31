@@ -64,8 +64,8 @@ func read(_ zip: URL, from repository: URL) throws -> CatalogMoon {
     let version = #/[0-9]+(?:\.[0-9]+)*/#.regex
     let numbers = "must be numbers and dots"
 
-    let id = try value("CFBundleIdentifier", matching: #/com\.joaocasarin\.orbit\.[A-Za-z0-9-]+/#.regex,
-                       "must be com.joaocasarin.orbit.<name>")
+    let id = try value("CFBundleIdentifier", matching: #/com\.[A-Za-z0-9-]+\.orbit\.[A-Za-z0-9-]+/#.regex,
+                       "must be com.<GitHub username>.orbit.<name>")
     let file = "\(id.split(separator: ".").last ?? "").zip"
     guard zip.lastPathComponent == file else { throw Failure("\(zip.lastPathComponent): must be named \(file)") }
 
