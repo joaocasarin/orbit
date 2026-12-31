@@ -119,7 +119,7 @@ final class Session {
         sample.standardOutput = FileHandle.nullDevice
         sample.standardError = FileHandle.nullDevice
         guard (try? sample.run()) != nil else { return nil }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 10) { sample.terminate() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 60) { sample.terminate() }
         sample.waitUntilExit()
         let images = Self.text("images", in: folder)
         return Self.callGraph(in: folder).flatMap { Self.moon(in: $0, images: images) }
