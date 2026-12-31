@@ -1,0 +1,91 @@
+name: Release
+
+# Every merge into the release branch publishes a release: 0.0.1.
+# The Run workflow button publishes a pre-release from main: 0.0.1-beta.1.
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A second release waits for the first one instead of racing it. Pre-releases wait in their own line.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    # The button lets you pick any branch; on the others, everything is skipped.
+    if: ${{ github.event_name == 'push' || github.ref == 'refs/heads/main' }}
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: test
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      # Creates the tag and the release.
+      contents: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      BUILD_NUMBER: ${{ github.run_number }}
+      # The public half of the key that signs the catalog. A repository variable, not a secret.
+      ORBIT_CATALOG_KEY: ${{ vars.ORBIT_CATALOG_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The first two numbers of the project's version (0.0) plus one more than the last published tag: 0.0.1, 0.0.2...
+      # Failed runs publish no tag, so they skip no version.
+      - name: Choose the version
+        run: |
+          set -o pipefail
+          base=$(xcodebuild -project Orbit.xcodeproj -target Orbit -showBuildSettings | awk '$1 == "MARKETING_VERSION" { print $3 }' | cut -d. -f1,2)
+          # Prints the number after the last published tag that starts with $1.
+          next() {
+            local last
+            last=$(git ls-remote --tags --refs origin | sed -nE "s|.*refs/tags/$1([0-9]+)$|\1|p" | sort -n | tail -n 1) || return
+            echo $((${last:-0} + 1))
+          }
+          n=$(next "v$base\.")
+          version=$base.$n
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            n=$(next "v$version-beta\.")
+            version=$version-beta.$n
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build the app and the disk image
+        run: ./scripts/build-dmg.sh "$VERSION"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > build/release-notes.md <<EOF
+          ## Install
+
+          1. Download **Orbit-$VERSION.dmg** below and open it.
+          2. Drag **Orbit** onto **Applications**. Then open Orbit from your Applications folder.
+          3. macOS blocks it the first time, because the app isn't notarized by Apple.
+             Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Orbit.
+
+          ## Update
+
+          Quit Orbit, then drag the new one over the old one and choose **Replace**. Your moons and settings stay.
+          macOS asks for **Open Anyway** again.
+
+          Requires macOS 15 or later, on Apple silicon.
+          EOF
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            flags=(--prerelease)
+          else
+            # The change list starts at the last release, not at a pre-release.
+            previous=$(gh release list --exclude-pre-releases --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')
+            flags=(${previous:+--notes-start-tag "$previous"})
+          fi
+          # --notes goes before the notes --generate-notes lists from the merged pull requests.
+          gh release create "v$VERSION" "build/Orbit-$VERSION.dmg" --title "Orbit $VERSION" \
+            --notes "$(cat build/release-notes.md)" --generate-notes --target "$GITHUB_SHA" "${flags[@]}"
+          echo "Published [Orbit $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION)." >> "$GITHUB_STEP_SUMMARY"
