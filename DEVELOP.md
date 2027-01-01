@@ -308,6 +308,15 @@ The zip must have exactly one `.moon` at its top level. Its name is the last par
 
 `scripts/run-dev.sh` creates a signing key for your Mac, builds an Orbit that trusts it, and serves a catalog with the two sample moons at `http://localhost:8787`. You add your moon to that server.
 
+The catalog is signed by [`scripts/catalog.sh`](scripts/catalog.sh), which needs `openssl` 3 or newer, `curl`, `jq`, `unzip` and `python3`. It runs on Linux and macOS. It is made to run in Git Bash on Windows too, but is not tested there yet. The `openssl` that comes with macOS is too old:
+
+```bash
+brew install openssl@3
+export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+```
+
+Run the `export` line in each Terminal window where you use the scripts, or add it to `~/.zshrc`.
+
 This Orbit uses the same moons and settings as an installed one, in `~/Library/Application Support/Orbit`. The signature is checked when a moon is downloaded, so a moon you install this way also runs in any other Orbit on your Mac. Remove it when you finish testing if you don't want that.
 
 1. Quit Orbit if it is open. In Orbit's folder, start the development build and leave it running:
@@ -324,7 +333,7 @@ This Orbit uses the same moons and settings as an installed one, in `~/Library/A
    release="$site/awake/releases/download/v0.0.1"
    mkdir -p "$release"
    cp "$zip" "$release/awake.zip"
-   swift scripts/catalog.swift sign build/dev.key "$site/catalog.json" \
+   scripts/catalog.sh sign build/dev.pem "$site/catalog.json" \
        http://localhost:8787/awake "$release/awake.zip"
    ```
 
@@ -351,7 +360,7 @@ Each moon has its own repository. Orbit builds the download address from three t
 
 For Awake 0.0.1, that means a GitHub release with the tag `v0.0.1` and a file called `awake.zip`. The version in the tag, in the catalog and in the bundle must be the same.
 
-An entry in the catalog has the moon's ID, name, description, version, minimum Orbit version, icon, repository and the SHA-256 of the zip. [`scripts/catalog.swift`](scripts/catalog.swift) reads all of it from the zip, except for the repository's address, which you pass to it. The file is signed with a private key, and Orbit ignores a catalog whose signature doesn't match the public key it was built with. It also refuses a zip whose SHA-256 is different from the one in the catalog, so never replace the file of a release that is already listed. Publish a new version.
+An entry in the catalog has the moon's ID, name, description, version, minimum Orbit version, icon, repository and the SHA-256 of the zip. [`scripts/catalog.sh`](scripts/catalog.sh) reads all of it from the zip, except for the repository's address, which you pass to it. The file is signed with a private key, and Orbit ignores a catalog whose signature doesn't match the public key it was built with. It also refuses a zip whose SHA-256 is different from the one in the catalog, so never replace the file of a release that is already listed. Publish a new version.
 
 The zip can have up to 200 MB. The repository's address must use `https`, or `http` on `localhost`.
 
@@ -366,8 +375,10 @@ First publish your moon as described in [Release](#release), and fork Orbit on G
 1. Create your signing key. The command saves the private key in the file and prints the public one, which you need in step 5:
 
    ```bash
-   swift scripts/catalog.swift key ~/orbit-catalog.key
+   scripts/catalog.sh key ~/orbit-catalog.pem
    ```
+
+   The key is an unencrypted Ed25519 PEM, so one made with `openssl` also works. `scripts/catalog.sh public <file>` prints its public key. The script needs the tools listed in [Try it in Orbit](#try-it-in-orbit).
 
    Keep a copy of the file somewhere safe and never commit it. Anyone who has it can sign moons that your Orbit will run. If you lose it, you have to build a new Orbit with another key.
 
@@ -386,7 +397,7 @@ First publish your moon as described in [Release](#release), and fork Orbit on G
 4. Sign the catalog and publish it. Use the same zip you uploaded to the moon's release:
 
    ```bash
-   swift scripts/catalog.swift sign ~/orbit-catalog.key ../orbit-catalog/catalog.json \
+   scripts/catalog.sh sign ~/orbit-catalog.pem ../orbit-catalog/catalog.json \
        https://github.com/octocat/awake ~/Awake/build/awake.zip
    git -C ../orbit-catalog add catalog.json
    git -C ../orbit-catalog commit -m "Publish the catalog"
@@ -422,7 +433,7 @@ Orbit writes what happened to the Terminal window that runs `scripts/run-dev.sh`
 | "Awake needs a new version" and the log says `noPrincipalClass` | `NSPrincipalClass` is missing or doesn't match the name in `@objc(...)`, or the class doesn't follow `OrbitMoon` |
 | "Awake needs a new version" and the log says `unsupportedContract` | `OrbitContract` isn't a version this Orbit supports |
 | "Awake is almost ready" | Another version of the moon's code is still loaded. Reopen Orbit |
-| `catalog.swift` refuses the zip | The message names the problem, such as a missing key, a small icon or the zip's name |
+| `catalog.sh` refuses the zip | The message names the problem, such as a missing key, a small icon or the zip's name |
 
 ## Checklist
 

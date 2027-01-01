@@ -1,0 +1,200 @@
+#!/bin/sh
+# Signs the list of moons that Orbit reads. Runs on Linux, macOS and Windows (Git Bash).
+set -eu
+
+usage() {
+    cat >&2 <<USAGE
+Usage: catalog.sh key <file>
+       catalog.sh public <key file>
+       catalog.sh sign <key file> <output> [<repository> <zip>]...
+USAGE
+    exit 1
+}
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+case ${1:-} in
+    key | public) [ $# = 2 ] || usage ;;
+    sign) [ $# -ge 3 ] && [ $(($# % 2)) = 1 ] || usage ;;
+    *) usage ;;
+esac
+
+for tool in openssl curl jq unzip python3; do
+    command -v "$tool" >/dev/null || fail "This needs $tool, which is not installed."
+done
+# jq on Windows ends its lines with CRLF unless it is told not to.
+case $(uname -s) in
+    MINGW* | MSYS*) jq() { command jq -b "$@"; } ;;
+esac
+
+work=$(mktemp -d)
+partial=
+trap 'rm -rf "$work" ${partial:+"$partial"}' EXIT
+trap 'exit 130' HUP INT TERM
+
+# macOS's own openssl, LibreSSL, can't use Ed25519 keys, and neither can OpenSSL before 3.
+{ openssl genpkey -algorithm ed25519 -out "$work/probe" &&
+    openssl pkeyutl -sign -rawin -inkey "$work/probe" -in "$work/probe" -out "$work/probe.signature"; } >/dev/null 2>&1 ||
+    fail 'This needs OpenSSL 3 or newer. On macOS, with Homebrew:
+    brew install openssl@3
+    export PATH="$(brew --prefix openssl@3)/bin:$PATH"'
+
+hex() {
+    od -An -v -tx1 | tr -d ' \n'
+}
+
+# put <file> <output>: the output is the old file or the whole new one, never half of it
+put() {
+    [ ! -d "$2" ] || fail "$2 is a folder"
+    partial=$(mktemp "$2.XXXXXX")
+    cat "$1" >"$partial"
+    chmod 644 "$partial"
+    mv "$partial" "$2"
+    partial=
+}
+
+# read_key <file>: writes a clean copy of it to $work/key.pem and sets $public.
+# The key only ever goes from file to file, never into an argument or a message.
+read_key() {
+    # A PEM pasted into a secret may have CRLF line ends and blank space.
+    { tr -d ' \t\r\n' <"$1" && echo; } >"$work/compact" || fail "Cannot read $1"
+    {
+        echo '-----BEGIN PRIVATE KEY-----'
+        sed -n 's|^-----BEGINPRIVATEKEY-----\([A-Za-z0-9+/=]*\)-----ENDPRIVATEKEY-----$|\1|p' "$work/compact"
+        echo '-----END PRIVATE KEY-----'
+    } >"$work/key.pem"
+    # The public half of an Ed25519 key is these 12 bytes and the 32 of the key.
+    openssl pkey -in "$work/key.pem" -pubout -outform DER -out "$work/public" </dev/null >/dev/null 2>&1 &&
+        [ "$(head -c 12 "$work/public" | hex)" = 302a300506032b6570032100 ] ||
+        fail "$1 is not a private key"
+    public=$(tail -c 32 "$work/public" | openssl base64 -A)
+}
+
+# Each value goes with its type, as {"int": 1}, so that jq can tell them apart.
+plist_json() {
+    python3 -I -c '
+import json, plistlib, sys
+def typed(value):
+    if type(value) is list:
+        return {"list": [typed(item) for item in value]}
+    return {type(value).__name__: value if type(value) in (str, int, float, bool) else None}
+with open(sys.argv[1], "rb") as file:
+    print(json.dumps({key: typed(value) for key, value in plistlib.load(file).items()}))
+' "$1" 2>/dev/null
+}
+
+# read_moon <repository> <zip>: adds the moon's entry to $work/moons
+read_moon() {
+    name=${2##*/}
+    [ -f "$2" ] || fail "$2: no such file"
+    # The two size limits are the ones in Orbit's CatalogClient.
+    [ $(($(wc -c <"$2"))) -le 200000000 ] || fail "$name: larger than 200 MB"
+    rm -rf "$work/zip"
+    unzip -q -n "$2" -d "$work/zip" </dev/null >/dev/null 2>&1 || fail "$name: cannot unzip"
+    [ $(($(find "$work/zip" -mindepth 1 -maxdepth 1 -name '*.moon' ! -name '._*' | wc -l))) = 1 ] ||
+        fail "$name: expected one .moon"
+
+    set -- "$1" "$2" "$work"/zip/*.moon
+    plist=$3/Contents/Info.plist
+    icon=$3/Contents/Resources/Icon.png
+    # A link could point at any file, the key included, and that file would be published.
+    for part in "$3" "$3/Contents" "$plist" "$3/Contents/Resources" "$icon"; do
+        [ ! -L "$part" ] || fail "$name: ${part##*/} is a symbolic link"
+    done
+
+    [ -f "$plist" ] && plist_json "$plist" >"$work/plist.json" || fail "$name: cannot read Info.plist"
+    problem=$(jq -r --arg zip "$name" '
+        . as $info
+        | def bad($key; $types):
+            (($info[$key] // {none: null}) | keys[0]) as $type
+            | select($types | index($type) | not)
+            | "missing or wrong \($key) in Info.plist";
+        first(
+            bad("NSPrincipalClass", "CFBundleIdentifier", "CFBundleDisplayName", "CFBundleShortVersionString",
+                "OrbitMinimumVersion", "OrbitSummary"; ["str"]),
+            bad("OrbitScreenWidth", "OrbitScreenHeight"; ["int", "float"]),
+            bad("OrbitContract"; ["int"]),
+            (select(($info.OrbitPermissions.list // null) as $list | $list == null or any($list[]; has("str") | not))
+                | "missing or wrong OrbitPermissions in Info.plist"),
+            ($info.CFBundleIdentifier.str
+                | select(test("\\Acom\\.[A-Za-z0-9-]+\\.orbit\\.[A-Za-z0-9-]+\\z") | not)
+                | "CFBundleIdentifier \"\(.)\" must be com.<GitHub username>.orbit.<name>"),
+            ($info.CFBundleIdentifier.str | split(".")[-1] + ".zip" | select(. != $zip) | "must be named \(.)"),
+            (("CFBundleShortVersionString", "OrbitMinimumVersion") as $key
+                | $info[$key].str
+                # Up to 18 digits always fit in the 64-bit integers Orbit reads.
+                | select(test("\\A[0-9]{1,18}(\\.[0-9]{1,18}){2}\\z") | not)
+                | "\($key) \"\(.)\" must be x.y.z")
+        )' "$work/plist.json")
+    [ -z "$problem" ] || fail "$name: $problem"
+
+    # A PNG starts with its signature and its size.
+    [ -f "$icon" ] || fail "$name: missing Icon.png"
+    small="$name: Icon.png must be a PNG of at least 144 x 144 px"
+    header=$(head -c 24 "$icon" | hex)
+    case $header in
+        89504e470d0a1a0a0000000d49484452????????????????) ;;
+        *) fail "$small" ;;
+    esac
+    size=${header#????????????????????????????????}
+    [ $((0x${size%????????})) -ge 144 ] && [ $((0x${size#????????})) -ge 144 ] || fail "$small"
+
+    # From a file: a large icon does not fit in an argument.
+    openssl base64 -A -in "$icon" -out "$work/icon"
+    sha256=$(openssl dgst -sha256 -r <"$2")
+    jq -c --arg repository "$1" --rawfile icon "$work/icon" --arg sha256 "${sha256%% *}" '{
+        id: .CFBundleIdentifier.str, name: .CFBundleDisplayName.str, summary: .OrbitSummary.str,
+        version: .CFBundleShortVersionString.str, minimumOrbit: .OrbitMinimumVersion.str,
+        icon: $icon, repository: $repository, sha256: $sha256
+    }' "$work/plist.json" >>"$work/moons"
+}
+
+# sign <key file> <output> [<repository> <zip>]...
+sign() {
+    read_key "$1"
+    output=$2
+    shift 2
+    : >"$work/moons"
+    while [ $# != 0 ]; do
+        case $1 in
+            https://[!/?#:]* | http://localhost | http://localhost[:/]*) ;;
+            *) fail "$1 must be https, or http on localhost" ;;
+        esac
+        read_moon "$1" "$2"
+        shift 2
+    done
+    twice=$(jq -rs 'group_by(.id) | map(select(length > 1)) | .[0][0].id // empty' "$work/moons")
+    [ -z "$twice" ] || fail "$twice is listed twice"
+
+    # Orbit checks the signature over the payload's bytes, so sign exactly the file that goes in.
+    jq -cs '{moons: .}' "$work/moons" >"$work/payload"
+    openssl pkeyutl -sign -rawin -inkey "$work/key.pem" -in "$work/payload" -out "$work/signature"
+    openssl base64 -A -in "$work/payload" -out "$work/payload64"
+    openssl base64 -A -in "$work/signature" -out "$work/signature64"
+    jq -nc --rawfile payload "$work/payload64" --rawfile signature "$work/signature64" \
+        '{payload: $payload, signature: $signature}' >"$work/catalog"
+    [ $(($(wc -c <"$work/catalog"))) -le 10000000 ] || fail "The catalog would be larger than 10 MB"
+    put "$work/catalog" "$output"
+    jq -r '"\(.name) \(.version)"' "$work/moons"
+}
+
+case $1 in
+    key)
+        openssl genpkey -algorithm ed25519 -out "$work/new.pem"
+        # noclobber: never over a file that is there.
+        (umask 077; set -C; cat "$work/new.pem" >"$2") 2>/dev/null || fail "Cannot create $2"
+        read_key "$2"
+        echo "$public"
+        ;;
+    public)
+        read_key "$2"
+        echo "$public"
+        ;;
+    sign)
+        shift
+        sign "$@"
+        ;;
+esac

@@ -18,6 +18,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  catalog:
+    # The catalog is signed on Linux, so its script is tested there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the catalog script
+        run: scripts/test-catalog.sh
+
   test:
     # The only GitHub-hosted image with Xcode 27 (Apple silicon).
     runs-on: xcode-27

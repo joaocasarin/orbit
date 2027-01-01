@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Orbit and packs it into build/Orbit-<version>.dmg: scripts/build-dmg.sh 1.0.1
 # The release workflow runs this same script; BUILD_NUMBER sets the build number.
-# ORBIT_CATALOG_KEY is the public key that scripts/catalog.swift prints; without it Orbit refuses every catalog.
+# ORBIT_CATALOG_KEY is the public key that scripts/catalog.sh prints; without it Orbit refuses every catalog.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

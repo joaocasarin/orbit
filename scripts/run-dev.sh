@@ -9,7 +9,7 @@ work=${tmp%/}/orbit-dev
 data=$work/DerivedData
 site=$work/site
 products=$data/Build/Products/Debug
-key=$root/build/dev.key
+key=$root/build/dev.pem
 running=orbit-dev/DerivedData/Build/Products/Debug/Orbit.app/Contents/MacOS/Orbit
 
 fail() {
@@ -25,10 +25,8 @@ check_no_orbit
 if lsof -iTCP:8787 -sTCP:LISTEN >/dev/null 2>&1; then fail "Port 8787 is taken."; fi
 
 mkdir -p "$root/build" "$site"
-[ -f "$key" ] || swift "$root/scripts/catalog.swift" key "$key" >/dev/null
-public=$(KEY=$key swift -e 'import CryptoKit; import Foundation
-let raw = Data(base64Encoded: try String(contentsOfFile: ProcessInfo.processInfo.environment["KEY"]!, encoding: .utf8))!
-print(try Curve25519.Signing.PrivateKey(rawRepresentation: raw).publicKey.rawRepresentation.base64EncodedString())')
+[ -f "$key" ] || "$root/scripts/catalog.sh" key "$key" >/dev/null
+public=$("$root/scripts/catalog.sh" public "$key")
 
 for scheme in Orbit Counter Trouble; do
     xcodebuild -project "$root/Orbit.xcodeproj" -scheme "$scheme" -configuration Debug \
@@ -45,7 +43,7 @@ trouble=$site/trouble/releases/download/v0.0.1
 mkdir -p "$counter" "$trouble"
 ditto -c -k --keepParent "$work/Counter.moon" "$counter/counter.zip"
 ditto -c -k --keepParent "$products/Trouble.moon" "$trouble/trouble.zip"
-swift "$root/scripts/catalog.swift" sign "$key" "$site/catalog.json" \
+"$root/scripts/catalog.sh" sign "$key" "$site/catalog.json" \
     http://localhost:8787/counter "$counter/counter.zip" \
     http://localhost:8787/trouble "$trouble/trouble.zip"
 
