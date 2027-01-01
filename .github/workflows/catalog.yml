@@ -1,0 +1,20 @@
+name: Catalog
+
+# GitHub runs schedules only from the default branch, so this file starts the workflow of the catalog branch.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    permissions:
+      contents: write
+    uses: joaocasarin/orbit/.github/workflows/catalog.yml@catalog
+    secrets: inherit

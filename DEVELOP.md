@@ -394,6 +394,8 @@ First publish your moon as described in [Release](#release), and fork Orbit on G
    git worktree add --orphan -b catalog ../orbit-catalog
    ```
 
+   If your fork copied the author's `catalog` branch, delete it first, on GitHub and in your clone.
+
 4. Sign the catalog and publish it. Use the same zip you uploaded to the moon's release:
 
    ```bash
@@ -418,6 +420,42 @@ For a new version of a moon, publish its release and repeat step 4. Orbit itself
 
 Your Orbit and the published one have the same bundle ID and use the same folder, so keep only one of them installed. If you give yours to other people, make it a separate app: change `PRODUCT_BUNDLE_IDENTIFIER` in the Orbit target, both folder names in [`Folders.swift`](Orbit/System/Folders.swift), and the bundle ID in [`CrashLogTests.swift`](OrbitTests/CrashLogTests.swift), which must match the app's. Also change the address behind the Get Orbit button, in [`CatalogRowView.swift`](Orbit/UI/CatalogRowView.swift), to your fork's releases.
 
+The `Catalog` workflow can do step 4 for you, and look for new versions of your moons every hour. Set it up like this:
+
+1. Bring the workflow into your `catalog` branch and list your moons in `moons.txt`, one repository address per line:
+
+   ```bash
+   git -C ../orbit-catalog fetch https://github.com/joaocasarin/orbit catalog
+   git -C ../orbit-catalog checkout FETCH_HEAD -- .github
+   echo https://github.com/octocat/awake >../orbit-catalog/moons.txt
+   git -C ../orbit-catalog add .github moons.txt
+   git -C ../orbit-catalog commit -m "Publish the catalog automatically"
+   ```
+
+2. In your fork's `main` branch, change `joaocasarin` to your username in the `uses:` line of [`.github/workflows/catalog.yml`](.github/workflows/catalog.yml). Commit it.
+3. Under **Settings › Secrets and variables › Actions**, save the content of `~/orbit-catalog.pem` as the secret `ORBIT_CATALOG_PRIVATE_KEY` and the public key as the variable `ORBIT_CATALOG_KEY`. Without the variable the job is skipped.
+4. In the **Actions** tab, enable the workflows, which GitHub keeps off in a fork. Enable the **Catalog** workflow itself there too, or its schedule doesn't run. GitHub also turns schedules off in any public repository after 60 days without activity. **Enable workflow** brings it back.
+5. Give your fork a release of its own, not a pre-release, with a tag such as `v0.0.1`. The Release workflow publishes one when you push to a `release` branch. Its **Run workflow** button only makes pre-releases. Commit the change to `ORBIT_CATALOG_URL` from step 2 of the list above first, or that Orbit gets the author's catalog address.
+
+   ```bash
+   git push origin main
+   git push origin main:release
+   ```
+
+6. When the release is published, push the `catalog` branch. Before that, the workflow would replace the catalog you made by hand with an empty one:
+
+   ```bash
+   git -C ../orbit-catalog push -u origin catalog
+   ```
+
+The workflow is in two files. The one in the `catalog` branch does the work, and runs at once when you push a change to `moons.txt`. GitHub runs schedules only from the default branch, so the one in `main` calls it every hour, after each run of the Release workflow and from its **Run workflow** button. Both sign with `scripts/catalog.sh` from `main`.
+
+The workflow reads the GitHub releases described in [Release](#release) and lists the newest version of each moon that your Orbit can run. A moon's release must have only one `.zip`, and pre-releases are ignored. A moon is listed only when your newest release is at least its `OrbitMinimumVersion`.
+
+After the workflow publishes, `../orbit-catalog` is behind. Run `git -C ../orbit-catalog pull` before you edit `moons.txt` there.
+
+The catalog always matches `moons.txt`, so an empty file publishes an empty catalog. The workflow writes `catalog.json` only when what it lists changes. After you change the key, delete `catalog.json` from the branch, so that it is signed again.
+
 ## When something fails
 
 Orbit writes what happened to the Terminal window that runs `scripts/run-dev.sh`. The same lines are in the Console app, under the subsystem `com.joaocasarin.orbit`. After a crash or freeze, there is also a file in `~/Library/Logs/Orbit`.
@@ -425,7 +463,7 @@ Orbit writes what happened to the Terminal window that runs `scripts/run-dev.sh`
 | What you see | Likely cause |
 |---|---|
 | "Couldn't load moons" | Nothing is being served at the catalog's address, or the catalog was signed with a key this Orbit doesn't trust |
-| The moon isn't in the list | The catalog was signed without it, or its entry has the same ID as an earlier one |
+| The moon isn't in the list | The catalog was signed without it. If the workflow signs yours, the summary or the log of its run can say why |
 | "Download failed" and the log says `badChecksum` | The zip changed after the catalog was signed. Sign it again |
 | "Download failed" and the log says `wrongMoon` | The zip doesn't have exactly one `.moon` at the top level, or its ID or version differs from the catalog's |
 | "Download failed" and the log says `badInfo` | The key named in the log is missing from `Info.plist` or has the wrong type or format |
