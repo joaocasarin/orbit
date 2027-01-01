@@ -7,6 +7,7 @@ usage() {
 Usage: catalog.sh key <file>
        catalog.sh public <key file>
        catalog.sh sign <key file> <output> [<repository> <zip>]...
+       catalog.sh update <key file> <folder>
 USAGE
     exit 1
 }
@@ -19,6 +20,7 @@ fail() {
 case ${1:-} in
     key | public) [ $# = 2 ] || usage ;;
     sign) [ $# -ge 3 ] && [ $(($# % 2)) = 1 ] || usage ;;
+    update) [ $# = 3 ] || usage ;;
     *) usage ;;
 esac
 
@@ -181,6 +183,89 @@ sign() {
     jq -r '"\(.name) \(.version)"' "$work/moons"
 }
 
+# releases <owner/name>: writes its versioned releases, newest first, to $work/releases
+releases() {
+    address=https://github.com/$1
+    # curl leaves the old file behind when the answer is empty.
+    rm -f "$work/response"
+    # shortcut: reads one page, paginate when a repository passes 100 releases
+    curl -fsS --retry 3 -H @"$work/auth" -o "$work/response" "$api/repos/$1/releases?per_page=100" ||
+        fail "Cannot read the releases of $address"
+    jq '[.[] | select((.draft or .prerelease) | not) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+         | {version: .tag_name[1:], zips: [.assets[] | select(.name | endswith(".zip")) | .browser_download_url]}]
+        | sort_by(.version | split(".") | map(tonumber)) | reverse' "$work/response" >"$work/releases" &&
+        [ -s "$work/releases" ] || fail "Cannot understand the releases of $address"
+}
+
+# value <key>: from the Info.plist of the release being looked at
+value() {
+    jq -er --arg key "$1" '.[$key].str // empty' "$work/plist.json" || fail "$release: missing $1 in Info.plist"
+}
+
+# update <key file> <folder>: signs <folder>/catalog.json from the newest releases of <folder>/moons.txt
+update() {
+    api=${GITHUB_API_URL:-https://api.github.com}
+    folder=$2
+    # A file keeps the token out of curl's arguments, which `ps` shows.
+    : >"$work/auth"
+    [ -z "${GH_TOKEN:-}" ] || printf 'Authorization: Bearer %s\n' "$GH_TOKEN" >"$work/auth"
+
+    tr -d '\r' <"$folder/moons.txt" >"$work/list"
+    releases "${GITHUB_REPOSITORY:-joaocasarin/orbit}"
+    orbit=$(jq -r '.[0].version // ""' "$work/releases")
+
+    key=$1
+    set --
+    count=0
+    while read -r repository <&3 || [ -n "$repository" ]; do
+        [ -n "$repository" ] || continue
+        printf '%s\n' "$repository" | grep -Eq '^https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+$' &&
+            [ "${repository%.git}" = "$repository" ] ||
+            fail "$repository: not an address like https://github.com/<owner>/<name>"
+        name=${repository##*/}
+        releases "${repository#https://github.com/}"
+        jq -r '.[] | select(.zips != []) | "\(.version) \(.zips | length) \(.zips[0])"' \
+            "$work/releases" >"$work/candidates"
+        [ -s "$work/candidates" ] || echo "- $name: no moon released yet"
+
+        while read -r version zips url <&4; do
+            release="$repository v$version"
+            [ "$zips" = 1 ] || fail "$release: more than one .zip"
+            count=$((count + 1))
+            mkdir "$work/$count"
+            # sign checks the zip's name, so it keeps the one it was published with.
+            zip=$work/$count/${url##*/}
+            curl -fsSL --retry 3 -o "$zip" "$url" || fail "$release: cannot download $url"
+            unzip -p "$zip" '*.moon/Contents/Info.plist' >"$work/plist" || fail "$release: no moon in the .zip"
+            # An unreadable plist leaves no keys, and value says which one is missing.
+            plist_json "$work/plist" >"$work/plist.json" || :
+            bundled=$(value CFBundleShortVersionString)
+            [ "$bundled" = "$version" ] || fail "$release: the moon says version $bundled"
+            minimum=$(value OrbitMinimumVersion)
+            newest=$(printf '%s\n%s\n' "$minimum" "$orbit" | sort -V | tail -n 1)
+            if [ "$newest" = "$orbit" ]; then
+                set -- "$@" "$repository" "$zip"
+                break
+            fi
+            echo "- $name $version needs Orbit $minimum, not released yet"
+        done 4<"$work/candidates"
+    done 3<"$work/list"
+
+    sign "$key" "$work/catalog.json" "$@" >"$work/signed"
+    sed 's/^/- /' "$work/signed"
+    [ $# != 0 ] || echo "No moon to list."
+
+    # Only the payloads are compared: what the catalog lists.
+    new=$(jq -S '.payload | @base64d | fromjson' "$work/catalog.json")
+    old=$(jq -S '.payload | @base64d | fromjson' "$folder/catalog.json" 2>/dev/null) || old=
+    if [ "$new" = "$old" ]; then
+        echo "Nothing changed."
+    else
+        put "$work/catalog.json" "$folder/catalog.json"
+        echo "Catalog updated."
+    fi
+}
+
 case $1 in
     key)
         openssl genpkey -algorithm ed25519 -out "$work/new.pem"
@@ -196,5 +281,9 @@ case $1 in
     sign)
         shift
         sign "$@"
+        ;;
+    update)
+        shift
+        update "$@"
         ;;
 esac

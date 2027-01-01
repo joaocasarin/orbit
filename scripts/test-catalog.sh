@@ -3,7 +3,8 @@ set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+server=
+trap '[ -z "$server" ] || { kill "$server" && wait "$server"; } 2>/dev/null || :; rm -rf "$work"' EXIT
 catalog=$root/scripts/catalog.sh
 
 fail() {
@@ -266,5 +267,171 @@ link counter.moon
 link counter.moon/Contents/Info.plist
 link counter.moon/Contents/Resources/Icon.png
 link counter.moon/Contents/Resources
+
+# update, against a local server that stands in for GitHub
+host=http://127.0.0.1:8788
+export GITHUB_API_URL=$host GITHUB_REPOSITORY=o/orbit
+mkdir -p "$work/server" "$work/site"
+ready=${work##*/}
+touch "$work/server/$ready"
+python3 -I -m http.server 8788 --bind 127.0.0.1 --directory "$work/server" >"$work/server.log" 2>&1 &
+server=$!
+tries=0
+# The file's name is new each run, so another server on the port cannot answer for this one.
+until curl -fs --max-time 1 -o /dev/null "$host/$ready"; do
+    kill -0 "$server" 2>/dev/null || fail "Cannot start the test server: is port 8788 taken?"
+    tries=$((tries + 1))
+    [ "$tries" -lt 100 ] || fail "The test server does not answer"
+    sleep 0.1
+done
+
+# zip_url <name> <version> [<minimum Orbit>]: makes the zip and prints its address
+zip_url() {
+    mkdir -p "$work/server/zips/$1-$2"
+    make_zip "$work/server/zips/$1-$2" "$1" "$2" "${3:-0.0.1}"
+    echo "$host/zips/$1-$2/$1.zip"
+}
+
+# release <tag> [<zip address>...]
+release() {
+    tag=$1
+    shift
+    printf '%s\n' "$@" | jq -Rn --arg tag "$tag" '{tag_name: $tag, draft: false, prerelease: false,
+        assets: [inputs | select(. != "") | {name: split("/")[-1], browser_download_url: .}]}'
+}
+
+# publish <repository> [<release>...]
+publish() {
+    mkdir -p "$work/server/repos/o/$1"
+    file=$work/server/repos/o/$1/releases
+    shift
+    printf '%s\n' "$@" | jq -s . >"$file"
+}
+
+# update [<moons.txt, as a printf format>]
+update() {
+    printf "${1-https://github.com/o/counter\n}" >"$work/site/moons.txt"
+    "$catalog" update "$work/key" "$work/site"
+}
+
+# lists <name and version>...
+lists() {
+    expected=$(printf '%s\n' "$@")
+    actual=$(jq -r '.payload|@base64d|fromjson|.moons[]|"\(.id|split(".")[-1]) \(.version)"' "$work/site/catalog.json")
+    [ "$actual" = "$expected" ] || fail "Expected $expected, got: $actual"
+}
+
+# empty: the catalog is signed and lists no moon
+empty() {
+    jq -e '.signature != "" and (.payload|@base64d|fromjson) == {moons: []}' "$work/site/catalog.json" >/dev/null ||
+        fail "The catalog is not an empty one"
+}
+
+# says <text>: the last update's output has it
+says() {
+    case $out in
+        *"$1"*) ;;
+        *) fail "Expected \"$1\", got: $out" ;;
+    esac
+}
+
+one=$(zip_url counter 0.0.1)
+two=$(zip_url counter 0.0.2)
+
+publish orbit
+publish counter "$(release v0.0.1 "$one")"
+out=$(update)
+says "- counter 0.0.1 needs Orbit 0.0.1, not released yet"
+says "No moon to list."
+says "Catalog updated."
+empty
+
+publish orbit "$(release v0.0.1)"
+publish counter "$(release v0.0.1 "$one")" "$(release v0.0.2 "$two")"
+out=$(update)
+says "Catalog updated."
+lists "counter 0.0.2"
+
+cp "$work/site/catalog.json" "$work/good.json"
+out=$(update)
+says "Nothing changed."
+cmp -s "$work/good.json" "$work/site/catalog.json" || fail "An unchanged catalog was rewritten"
+
+# unchanged <text> <moons.txt>: refused, and the catalog stays
+unchanged() {
+    refuses "$1" update "$2"
+    cmp -s "$work/good.json" "$work/site/catalog.json" || fail "A failed run changed the catalog: $1"
+}
+
+unchanged https://github.com/o/gone 'https://github.com/o/counter\nhttps://github.com/o/gone\n'
+unchanged 'https://github.com/o/counter/: not an address' 'https://github.com/o/counter/\n'
+unchanged 'https://github.com/o/counter.git: not an address' 'https://github.com/o/counter.git\n'
+
+publish broken "$(release v0.0.1 "$host/zips/missing/broken.zip")"
+unchanged "https://github.com/o/broken v0.0.1" 'https://github.com/o/broken\n'
+echo '<html>' >"$work/server/repos/o/broken/releases"
+unchanged https://github.com/o/broken 'https://github.com/o/broken\n'
+: >"$work/server/repos/o/broken/releases"
+unchanged https://github.com/o/broken 'https://github.com/o/broken\n'
+
+# A moon that only sign refuses: the error names its zip.
+mkdir -p "$work/server/zips/bad"
+make_zip "$work/server/zips/bad" counter 0.0.3 0.0.1
+set_keys "$moon/Contents/Info.plist" OrbitSummary 1
+zip_moon "$work/server/zips/bad/counter.zip" "$moon"
+publish counter "$(release v0.0.3 "$host/zips/bad/counter.zip")"
+unchanged "counter.zip: missing or wrong OrbitSummary" 'https://github.com/o/counter\n'
+
+publish counter "$(release v0.0.2 "$one")"
+unchanged v0.0.2 'https://github.com/o/counter\n'
+publish counter "$(release v0.0.2 "$one" "$two")"
+unchanged "more than one .zip" 'https://github.com/o/counter\n'
+
+nine=$(zip_url counter 0.0.9)
+ten=$(zip_url counter 0.0.10)
+publish counter "$(release v0.0.10 "$ten")" "$(release v0.0.9 "$nine")" \
+    "$(release v9.0.0 "$two" | jq '.draft = true')" \
+    "$(release v9.0.1 "$two" | jq '.prerelease = true')" \
+    "$(release windows-v9.0.0 "$two")" "$(release v9.0 "$two")"
+out=$(update)
+lists "counter 0.0.10"
+
+publish counter "$(release v0.0.1 "$one")" "$(release v0.0.2 "$(zip_url counter 0.0.2 0.0.5)")"
+publish prism "$(release v0.0.1)"
+echo garbage >"$work/site/catalog.json"
+out=$(update 'https://github.com/o/counter\nhttps://github.com/o/prism\n')
+lists "counter 0.0.1"
+says "- counter 0.0.2 needs Orbit 0.0.5, not released yet"
+says "- prism: no moon released yet"
+
+publish timer "$(release v0.0.1 "$(zip_url timer 0.0.1)")"
+publish clock "$(release v0.0.1 "$(zip_url clock 0.0.1)")"
+out=$(update 'https://github.com/o/counter\r\n\r\nhttps://github.com/o/timer\n\nhttps://github.com/o/clock')
+lists "counter 0.0.1" "timer 0.0.1" "clock 0.0.1"
+
+out=$(update 'https://github.com/o/counter\nhttps://github.com/o/timer\n')
+lists "counter 0.0.1" "timer 0.0.1"
+out=$(update)
+lists "counter 0.0.1"
+
+cp "$work/site/catalog.json" "$work/good.json"
+rm "$work/site/moons.txt"
+refuses moons.txt "$catalog" update "$work/key" "$work/site"
+cmp -s "$work/good.json" "$work/site/catalog.json" || fail "A missing moons.txt changed the catalog"
+
+out=$(update '')
+says "No moon to list."
+says "Catalog updated."
+empty
+cp "$work/site/catalog.json" "$work/good.json"
+out=$(update '')
+says "Nothing changed."
+cmp -s "$work/good.json" "$work/site/catalog.json" || fail "An unchanged empty catalog was rewritten"
+
+publish orbit "$(release v0.0.10)" "$(release v1.0)"
+publish counter "$(release v0.0.1 "$(zip_url counter 0.0.1 0.0.9)")" "$(release v0.0.2 "$(zip_url counter 0.0.2 0.1.0)")"
+out=$(update)
+lists "counter 0.0.1"
+says "- counter 0.0.2 needs Orbit 0.1.0, not released yet"
 
 echo "All checks passed"
