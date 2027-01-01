@@ -1,0 +1,61 @@
+name: Catalog
+
+# Signs the list of moons that Orbit reads, from moons.txt in this branch.
+# The script is in main, and main's workflow of the same name calls this one on a schedule.
+on:
+  push:
+    branches: [catalog]
+    paths: [moons.txt]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    # Off until the key exists, and in forks that don't publish a catalog.
+    if: ${{ vars.ORBIT_CATALOG_KEY != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: catalog
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: orbit
+      - uses: actions/checkout@v7
+        with:
+          ref: catalog
+          path: catalog
+
+      - name: Prepare the key
+        env:
+          PRIVATE_KEY: ${{ secrets.ORBIT_CATALOG_PRIVATE_KEY }}
+          PUBLIC_KEY: ${{ vars.ORBIT_CATALOG_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/catalog.pem"
+          [ "$(orbit/scripts/catalog.sh public "$RUNNER_TEMP/catalog.pem")" = "$PUBLIC_KEY" ] ||
+            { echo "::error::ORBIT_CATALOG_KEY is not the public half of ORBIT_CATALOG_PRIVATE_KEY"; exit 1; }
+
+      - name: Update the catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          orbit/scripts/catalog.sh update "$RUNNER_TEMP/catalog.pem" catalog | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish it
+        working-directory: catalog
+        run: |
+          git add catalog.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: publish the catalog"
+          git pull --rebase
+          git push
