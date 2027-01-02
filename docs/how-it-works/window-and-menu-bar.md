@@ -14,7 +14,7 @@ Orbit lives in the menu bar and has one window. The menu is in SwiftUI, and the 
 
 ## The menu-bar menu
 
-`MenuBarExtra`, from SwiftUI, adds the icon and the menu. In [`OrbitApp.swift`](../Orbit/App/OrbitApp.swift), the moons that are on become menu items:
+`MenuBarExtra`, from SwiftUI, adds the icon and the menu. In [`OrbitApp.swift`](../../Orbit/App/OrbitApp.swift), the moons that are on become menu items:
 
 ```swift
 let moons = delegate.model?.moons.filter { $0.state == .on } ?? []
@@ -56,7 +56,7 @@ func windowWillClose(_ notification: Notification) {
 
 ## The window
 
-[`OrbitWindow`](../Orbit/App/OrbitWindow.swift) creates the `NSWindow` instead of using a SwiftUI scene, because its size depends on the screen it shows:
+[`OrbitWindow`](../../Orbit/App/OrbitWindow.swift) creates the `NSWindow` instead of using a SwiftUI scene, because its size depends on the screen it shows:
 
 | Screen | Content size, in points |
 |---|---|
@@ -65,7 +65,7 @@ func windowWillClose(_ notification: Notification) {
 | A moon that is on | The moon's size plus the header, and never under 380 × 440 |
 | A moon that is off or waiting | 380 × 440 |
 
-`contentSize(noticeHeight:)` gives that size, and [`WindowFrame.fitting`](../Orbit/Domain/WindowFrame.swift) turns it into a position. The window grows from its top center, and moves only when it would leave the display:
+`contentSize(noticeHeight:)` gives that size, and [`WindowFrame.fitting`](../../Orbit/Domain/WindowFrame.swift) turns it into a position. The window grows from its top center, and moves only when it would leave the display:
 
 ```swift
 x: min(max(frame.midX - width / 2, visible.minX), visible.maxX - width),
@@ -84,7 +84,7 @@ Screens replace each other inside the window. `OrbitModel.screen` says which one
 
 ## The ring
 
-[`OrbitRing`](../Orbit/UI/OrbitRing.swift) is a SwiftUI `Layout` that puts up to 12 moons around a circle. The first is at -62 degrees and the others follow clockwise, evenly spaced:
+[`OrbitRing`](../../Orbit/UI/OrbitRing.swift) is a SwiftUI `Layout` that puts up to 12 moons around a circle. The first is at -62 degrees and the others follow clockwise, evenly spaced:
 
 ```swift
 let angle = Angle.degrees(-62 + 360 / Double(count) * Double(index)).radians
@@ -92,11 +92,11 @@ let radius = radius(for: count)
 return CGPoint(x: radius * cos(angle), y: radius * sin(angle))
 ```
 
-With 9 moons or more the circle gets wider and the icons smaller. With 13, [`MainView`](../Orbit/UI/MainView.swift) changes to a grid. The measures are in [Design](design.md).
+With 9 moons or more the circle gets wider and the icons smaller. With 13, [`MainView`](../../Orbit/UI/MainView.swift) changes to a grid. [Step 12 of the build plan](../project/build-plan.md#12-ring-or-grid) will let the user choose the grid with any number of moons. The measures are in [Design](../project/design.md).
 
 ## Open at Login
 
-[`LoginItem`](../Orbit/System/LoginItem.swift) uses `SMAppService`, from the ServiceManagement framework:
+[`LoginItem`](../../Orbit/System/LoginItem.swift) uses `SMAppService`, from the ServiceManagement framework:
 
 ```swift
 static var isOn: Bool { SMAppService.mainApp.status == .enabled }
@@ -126,7 +126,7 @@ let startedAsLoginItem = event?.eventID == kAEOpenApplication
     && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
 ```
 
-[`LaunchReason`](../Orbit/System/LaunchReason.swift) joins that with the arguments from the [helper shell](crashes-and-freezes.md#reopen):
+[`LaunchReason`](../../Orbit/System/LaunchReason.swift) joins that with the arguments from the [helper shell](crashes-and-freezes.md#reopen):
 
 | Reason | How Orbit knows | Window |
 |---|---|---|

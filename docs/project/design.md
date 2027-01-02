@@ -12,13 +12,14 @@ Measures are in points. Menus, alerts, switches, progress bars and buttons are t
 - [Colors](#colors)
 - [Text](#text)
 - [Under the pointer](#under-the-pointer)
+- [Keyboard and VoiceOver](#keyboard-and-voiceover)
 - [Icons](#icons)
 
 ## Window
 
 | Part | Value |
 |---|---|
-| Size | 380 × 440. The user can't resize it. [The window](window-and-menu-bar.md#the-window) says when it changes |
+| Size | 380 × 440. The user can't resize it. [The window](../how-it-works/window-and-menu-bar.md#the-window) says when it changes |
 | Header | As tall as the title bar of that macOS |
 | Header buttons | 28 × 28, with a radius of 7 |
 
@@ -29,7 +30,7 @@ Measures are in points. Menus, alerts, switches, progress bars and buttons are t
 | None | An empty ring and a short message | | | |
 | 1 to 8 | Ring, radius 124 | 60 | 5 | Body |
 | 9 to 12 | Ring, radius 142 | 40 | 2 | Callout |
-| 13 or more | Scrolling grid, 4 columns, cells of 86 × 97 | 56 | 5 | Body |
+| 13 or more, and fewer once [the grid can be chosen](build-plan.md#12-ring-or-grid) | Scrolling grid, 4 columns, cells of 86 × 97 | 56 | 5 | Body |
 
 - The center of the ring is at x 190, y 232, from the window's top left corner. The center of each icon is on the line.
 - The center button is a circle of 104. In the grid, Find Moons moves to the header.
@@ -104,12 +105,29 @@ Everything Orbit draws that can be clicked shows the pointing hand and changes a
 
 Orbit changes nothing inside a moon's own screen.
 
+## Keyboard and VoiceOver
+
+Planned, not built. Today there is only what the native controls give.
+
+| Key or setting | Result |
+|---|---|
+| Tab | Goes from the center button to the ring, then to the "…" menu |
+| Arrows on the ring | → and ↓ go clockwise, ← and ↑ go back. They work even when keyboard navigation is off in macOS |
+| Arrows on the grid | Follow the direction of the arrow |
+| Return or Space | Opens the moon in focus |
+| Control-Return | Opens the menu of the moon in focus, like a right-click |
+| Esc or ⌘[ | Goes back to the main screen |
+| VoiceOver on a moon | Reads the name, then "On" or "Off" |
+| VoiceOver on Find Moons | Adds "new versions available" when the dot shows |
+| VoiceOver on a notice | Reads it when it appears |
+| Increase Contrast | The ring and the lines use the color of secondary text |
+
 ## Icons
 
 | Use | File |
 |---|---|
 | App | `Orbit/AppIcon.icon` |
 | Menu bar | `MenuBarIcon`, in `Assets.xcassets`. It is a template image, so macOS chooses its color |
-| Disk image | `dmg/VolumeIcon.icns` |
+| Disk image | `dmg/VolumeIcon.icns`, drawn from `dmg/VolumeIcon.svg` |
 
-A moon's icon has [its own rules](moons/contract.md#icon).
+A moon's icon has [its own rules](../moons/contract.md#icon).

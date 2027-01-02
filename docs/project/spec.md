@@ -21,11 +21,11 @@ Orbit does that work once. It has the window, the menu-bar icon, the downloads a
 
 - Adding a tool takes one click, with no account and no new app in the Dock.
 - A new moon can be published without a new Orbit, unless it needs something Orbit doesn't have yet.
-- Every moon follows the same [contract](moons/contract.md). Nothing in Orbit is made for one moon.
+- Every moon follows the same [contract](../moons/contract.md). Nothing in Orbit is made for one moon.
 
 These are out of scope for now:
 
-- Moons from other people in the published catalog. They can run in [an Orbit of their own](moons/own-orbit.md).
+- Moons from other people in the published catalog. They can run in [an Orbit of their own](../moons/own-orbit.md).
 - Orbit installing its own new versions.
 - A moon's state or actions in the menu-bar menu.
 - An uninstaller.
@@ -34,7 +34,7 @@ Three things would make Orbit a failure even if everything else worked: having t
 
 ## Requirements
 
-The last column has the tests that cover each requirement. An empty one is checked by hand, with the [development build](../DEVELOP.md#run-it-with-moons).
+The last column has the tests that cover each requirement. An empty one is checked by hand, with the [development build](../../DEVELOP.md#run-it-with-moons).
 
 ### App
 
@@ -47,8 +47,9 @@ The last column has the tests that cover each requirement. An empty one is check
 | A5 | Open at Login is off until the user turns it on, and always shows the real state in macOS. | |
 | A6 | Only one copy of Orbit runs. Opening it again shows the window of the first one. | |
 | A7 | The window takes the size of the moon on the screen, grows from its top center and stays on the display. | `theWindowFollowsTheScreen`, `growsFromItsTopCenter`, `staysOnTheDisplay` |
+| A8 | The user can choose between the ring and a grid in the "…" menu, and Orbit remembers it. With 13 moons or more, it is always a grid. | Planned, [step 12](build-plan.md#12-ring-or-grid). The grid with 13 or more exists |
 
-[Window and menu bar](window-and-menu-bar.md) explains how.
+[Window and menu bar](../how-it-works/window-and-menu-bar.md) explains how.
 
 ### Find Moons
 
@@ -75,7 +76,7 @@ The last column has the tests that cover each requirement. An empty one is check
 | M8 | A change that can't be saved changes nothing. | `aChangeThatCannotBeSavedChangesNothing`, `aRemoveThatCannotBeSavedChangesNothing` |
 | M9 | A damaged list of moons doesn't lose them. They come back turned off. | `aDamagedListBringsMoonsBackOff` |
 
-[Running moons](running-moons.md) explains how.
+[Running moons](../how-it-works/running-moons.md) explains how.
 
 ### Crashes and freezes
 
@@ -90,7 +91,7 @@ The last column has the tests that cover each requirement. An empty one is check
 | R7 | Each crash or freeze makes one log file, with what is needed to understand it. The 20 newest are kept. | `theLogHasWhatIsNeededToDebug`, `onlyTwentyLogsAreKept` |
 | R8 | Logs never have personal data, and nothing is sent anywhere. | `theHomeFolderIsHidden`, `aFailedDownloadKeepsItsAddressOutOfTheLog` |
 
-[Crashes and freezes](crashes-and-freezes.md) explains how.
+[Crashes and freezes](../how-it-works/crashes-and-freezes.md) explains how.
 
 ### Catalog
 
@@ -102,7 +103,7 @@ The last column has the tests that cover each requirement. An empty one is check
 | C4 | A download has a size limit, and a failed one leaves no file. | `anEndlessDownloadIsRefused`, `aFailedDownloadLeavesNothing` |
 | C5 | New versions of listed moons reach the catalog without work by hand. | `scripts/test-catalog.sh` |
 
-[Catalog](catalog.md) explains how.
+[Catalog](../how-it-works/catalog.md) explains how.
 
 ## Saved data
 
@@ -122,7 +123,7 @@ Nothing is inside `Orbit.app`, so replacing the app keeps everything. Moving Orb
 |---|---|
 | Mac | Apple silicon, macOS 15 or later |
 | Bundle ID | `com.joaocasarin.orbit` |
-| Contract with moons | Version 1, in [`Moon/OrbitMoon.swift`](../Moon/OrbitMoon.swift) |
+| Contract with moons | Version 1, in [`Moon/OrbitMoon.swift`](../../Moon/OrbitMoon.swift) |
 | macOS permissions | None |
 | Language | English |
 | Distribution | A `.dmg` on GitHub Releases. The app isn't notarized, so each new version needs **Open Anyway** once |

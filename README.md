@@ -41,7 +41,7 @@ To install a newer version, quit Orbit and drag the new one over the old one. Yo
 
 Each moon is a small macOS bundle. Orbit downloads it from a signed list, loads its code into its own process and shows its screen below Orbit's header. If a moon crashes, Orbit opens again without it and tells you which one it was.
 
-[Running moons](docs/running-moons.md) and [Crashes and freezes](docs/crashes-and-freezes.md) explain this with the code.
+[Running moons](docs/how-it-works/running-moons.md) and [Crashes and freezes](docs/how-it-works/crashes-and-freezes.md) explain this with the code.
 
 ## Develop
 
@@ -57,17 +57,11 @@ The Orbit published here downloads only the moons in its author's catalog. Orbit
 
 ## Documentation
 
-| Document | What it has |
+| Where | What it has |
 |---|---|
-| [Specification](docs/spec.md) | What Orbit must do, and its limits |
-| [Build plan](docs/build-plan.md) | The steps that lead to a working Orbit |
-| [Roadmap](docs/roadmap.md) | What is done, what comes next and known problems |
-| [Developing Orbit](DEVELOP.md) | How to run, change, test and release it with Xcode |
-| [Running moons](docs/running-moons.md) | How Orbit loads, shows, turns off and replaces a moon |
-| [Crashes and freezes](docs/crashes-and-freezes.md) | How Orbit finds the moon that broke it, and reopens |
-| [Window and menu bar](docs/window-and-menu-bar.md) | The menu, the Dock icon, the window and Open at Login |
-| [Catalog](docs/catalog.md) | How moons are listed, signed, downloaded and published |
-| [Design](docs/design.md) | Sizes, colors and text styles |
+| [Developing Orbit](DEVELOP.md) | How to run, change, test and release Orbit with Xcode |
+| [The project](docs/README.md#the-project) | Specification, design, build plan and roadmap |
+| [How it works](docs/README.md#how-it-works) | The code and the macOS APIs behind each part |
 | [Moons](docs/moons/README.md) | The contract, how to build a moon, and the plan for OrbitKit |
 
 ## License

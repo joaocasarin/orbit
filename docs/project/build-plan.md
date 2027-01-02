@@ -1,6 +1,6 @@
 # Build plan
 
-Orbit is built in eleven steps. Each one ends with something that can be checked, and the order puts the riskiest parts first: if macOS didn't let an app load a bundle from another project, or find out which one crashed, there would be no Orbit. The [specification](spec.md) has the requirements mentioned here, such as M1, and the [roadmap](roadmap.md) says which steps are done.
+Orbit is built in twelve steps. Each one ends with something that can be checked, and the order puts the riskiest parts first: if macOS didn't let an app load a bundle from another project, or find out which one crashed, there would be no Orbit. The [specification](spec.md) has the requirements mentioned here, such as M1, and the [roadmap](roadmap.md) says which steps are done.
 
 ```mermaid
 flowchart LR
@@ -15,6 +15,7 @@ flowchart LR
     S8 --> S9[9. Release Orbit]
     S9 --> S10[10. Publish moons]
     S10 --> S11[11. OrbitKit]
+    S7 --> S12[12. Ring or grid]
 ```
 
 ## 1. Menu-bar app
@@ -40,7 +41,7 @@ Done when:
 - It keeps its settings under its own ID.
 - A bundle without a main class, or with an unknown contract, is refused before its code runs.
 
-[Running moons](running-moons.md) has the details.
+[Running moons](../how-it-works/running-moons.md) has the details.
 
 ## 3. Store moons
 
@@ -66,7 +67,7 @@ Done when:
 - A moon that crashes at every start doesn't keep Orbit from opening.
 - Quitting and a force quit don't reopen it (R6).
 
-[Crashes and freezes](crashes-and-freezes.md) has the details.
+[Crashes and freezes](../how-it-works/crashes-and-freezes.md) has the details.
 
 ## 5. Signed catalog
 
@@ -79,7 +80,7 @@ Done when:
 - A catalog signed by the script opens in Orbit, and any change to it is refused (C1).
 - A download with the wrong SHA-256, or too large, is refused and leaves no file (C2, C4).
 
-[Catalog](catalog.md) has the details.
+[Catalog](../how-it-works/catalog.md) has the details.
 
 ## 6. Model
 
@@ -125,7 +126,7 @@ Files: `scripts/build-dmg.sh`, the `dmg` folder, `.github/workflows/tests.yml`, 
 Done when:
 
 - A push to `release` runs the tests and publishes a `.dmg` under the next version.
-- A clean Mac can install it with the steps in the [README](../README.md#install).
+- A clean Mac can install it with the steps in the [README](../../README.md#install).
 - Replacing it with a newer one keeps moons and settings.
 
 ## 10. Publish moons
@@ -151,4 +152,32 @@ Done when:
 - A moon gets the contract by adding Orbit's repository and a version in Xcode.
 - A moon built that way and one with a copied file run side by side.
 
-[OrbitKit](moons/orbitkit.md) has the choices and the smaller steps.
+[OrbitKit](../moons/orbitkit.md) has the choices and the smaller steps.
+
+## 12. Ring or grid
+
+Let the user choose how the main screen shows the moons. The ring stays the default. The grid puts them side by side, in rows of four, as it already does with 13 moons or more.
+
+Files: `UI/MainView.swift`.
+
+How it works:
+
+- The "…" menu of the main screen gets **Show as Grid**, with a check mark when it is on. Orbit saves the choice in its own settings.
+- In the grid, Find Moons moves from the center to the header, and the moons keep the order of installation.
+- The ring has room for 12 moons. With more, the grid shows whatever the choice is, and the menu item is checked and can't be clicked. The choice comes back when there are 12 or fewer.
+- With no moons, the empty ring and its message show in both cases.
+
+The grid exists, and one line decides when it shows:
+
+```swift
+private var isGrid: Bool { model.moons.count > OrbitRing.capacity }
+```
+
+The step adds the saved choice to that line and the item to the menu.
+
+Done when:
+
+- Choosing the item changes the layout at once, without closing the window.
+- The choice survives reopening Orbit.
+- The grid looks right with 1, 4, 5 and 12 moons, in light and dark, and with a notice.
+- Turning a moon on or off, removing it and the dot for something new work the same in both layouts (A8).

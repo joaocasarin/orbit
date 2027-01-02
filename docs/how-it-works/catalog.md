@@ -36,7 +36,7 @@ Adding a moon is one line in `moons.txt`. After that, each new release of the mo
 { "payload": "…", "signature": "…" }
 ```
 
-The payload is a JSON document with a `moons` array. Each entry is a [`CatalogMoon`](../Orbit/Domain/Catalog.swift): ID, name, summary, version, minimum Orbit version, icon, repository and SHA-256. The download address isn't in it. Orbit works it out from the rest:
+The payload is a JSON document with a `moons` array. Each entry is a [`CatalogMoon`](../../Orbit/Domain/Catalog.swift): ID, name, summary, version, minimum Orbit version, icon, repository and SHA-256. The download address isn't in it. Orbit works it out from the rest:
 
 ```swift
 var download: URL {
@@ -61,7 +61,7 @@ Without a key, Orbit refuses every catalog. That is the case for a build made wi
 
 ## Download a moon
 
-[`CatalogClient`](../Orbit/System/CatalogClient.swift) reads the zip as it arrives, with `URLSession.bytes(for:)`, and does three things with each block of 64 KB: writes it to a temporary file, adds it to the SHA-256 and reports progress.
+[`CatalogClient`](../../Orbit/System/CatalogClient.swift) reads the zip as it arrives, with `URLSession.bytes(for:)`, and does three things with each block of 64 KB: writes it to a temporary file, adds it to the SHA-256 and reports progress.
 
 ```swift
 guard written <= limit else { throw tooLarge }
@@ -71,7 +71,7 @@ hash.update(data: buffer)
 
 The limits are 200 MB for a moon and 10 MB for the catalog, checked against what was announced and again against what arrives. If the SHA-256 isn't the one in the catalog, the file is deleted and nothing is unzipped.
 
-[`RowState.of`](../Orbit/Domain/RowState.swift) decides what each row of Find Moons shows, from the catalog, the installed version, the version in memory, the download and Orbit's own version. It is a plain function with no access to disk or network.
+[`RowState.of`](../../Orbit/Domain/RowState.swift) decides what each row of Find Moons shows, from the catalog, the installed version, the version in memory, the download and Orbit's own version. It is a plain function with no access to disk or network.
 
 ## When Orbit looks
 
@@ -83,7 +83,7 @@ If a list was already loaded, it stays on the screen while Orbit looks again, an
 
 ## Publish it
 
-[`scripts/catalog.sh`](../scripts/catalog.sh) does all the work. It is a shell script that uses OpenSSL 3, so it runs on Linux, where GitHub's machines are quick to get, and doesn't depend on Xcode.
+[`scripts/catalog.sh`](../../scripts/catalog.sh) does all the work. It is a shell script that uses OpenSSL 3, so it runs on Linux, where GitHub's machines are quick to get, and doesn't depend on Xcode.
 
 | Command | What it does |
 |---|---|
@@ -97,7 +97,7 @@ Two workflows call `update`:
 | File | Branch | Runs |
 |---|---|---|
 | `.github/workflows/catalog.yml` | `catalog` | When `moons.txt` changes, and when the other one calls it. It does the work |
-| [`.github/workflows/catalog.yml`](../.github/workflows/catalog.yml) | `main` | Every hour, after an Orbit release, and by hand. It only calls the first |
+| [`.github/workflows/catalog.yml`](../../.github/workflows/catalog.yml) | `main` | Every hour, after an Orbit release, and by hand. It only calls the first |
 
 There are two because GitHub runs schedules only from the default branch. The list is in its own branch so that adding a moon doesn't run Orbit's tests, which need a machine with Xcode 27.
 
@@ -125,9 +125,9 @@ After changing the key, delete `catalog.json` from the `catalog` branch. The wor
 
 | Where | What it covers |
 |---|---|
-| [`CatalogTests`](../OrbitTests/CatalogTests.swift) | Signatures, and entries that must be left out |
-| [`CatalogClientTests`](../OrbitTests/CatalogClientTests.swift) | Downloads, limits, cancelling and being offline, with a fake network |
-| [`RowStateTests`](../OrbitTests/RowStateTests.swift) | Each state of a row |
-| [`scripts/test-catalog.sh`](../scripts/test-catalog.sh) | The script, with a local server in place of GitHub |
+| [`CatalogTests`](../../OrbitTests/CatalogTests.swift) | Signatures, and entries that must be left out |
+| [`CatalogClientTests`](../../OrbitTests/CatalogClientTests.swift) | Downloads, limits, cancelling and being offline, with a fake network |
+| [`RowStateTests`](../../OrbitTests/RowStateTests.swift) | Each state of a row |
+| [`scripts/test-catalog.sh`](../../scripts/test-catalog.sh) | The script, with a local server in place of GitHub |
 
-`scripts/run-dev.sh` signs a catalog with a key of its own, in `build/dev.pem`, and serves it at `http://localhost:8787`. [Developing Orbit](../DEVELOP.md#run-it-with-moons) shows how to use it.
+`scripts/run-dev.sh` signs a catalog with a key of its own, in `build/dev.pem`, and serves it at `http://localhost:8787`. [Developing Orbit](../../DEVELOP.md#run-it-with-moons) shows how to use it.

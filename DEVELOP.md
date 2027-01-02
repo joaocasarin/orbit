@@ -2,17 +2,7 @@
 
 This guide covers how the code is organized and how to run, test and release Orbit. To make a tool that runs inside it, go to [Moons](docs/moons/README.md).
 
-| Read | To |
-|---|---|
-| [Specification](docs/spec.md) | See what Orbit must do, and which test checks it |
-| [Design](docs/design.md) | Find a size, a color or a text style |
-| [Running moons](docs/running-moons.md) | See how Orbit loads, shows, turns off and replaces a moon |
-| [Crashes and freezes](docs/crashes-and-freezes.md) | See how Orbit finds the moon that broke it, and reopens |
-| [Window and menu bar](docs/window-and-menu-bar.md) | See how the menu, the Dock icon, the window and Open at Login work |
-| [Catalog](docs/catalog.md) | See how moons are listed, signed, downloaded and published |
-| [Moons](docs/moons/README.md) | Read the contract, build a moon, or see the plan for OrbitKit |
-| [Build plan](docs/build-plan.md) | Follow the steps that lead to a working Orbit |
-| [Roadmap](docs/roadmap.md) | See what is done, what comes next and what is known to be wrong |
+The [documentation](docs/README.md) has the specification, the roadmap and how each part works.
 
 ## Contents
 
@@ -73,7 +63,7 @@ The project has four targets. `Orbit` is the app, and the only one that is relea
 
 ## Make a change
 
-1. Write it down. A new behavior starts as a line in the [roadmap](docs/roadmap.md) and a requirement in the [specification](docs/spec.md).
+1. Write it down. A new behavior starts as a line in the [roadmap](docs/project/roadmap.md) and a requirement in the [specification](docs/project/spec.md).
 2. Find the folder for it in the table above. Keep rules in `Domain` and calls to macOS in `System`.
 3. Write the code and a test for the requirement.
 4. Run the tests, then try the change in the app.
@@ -110,7 +100,7 @@ It keeps serving while Orbit reopens, and ends when you quit. Orbit's log shows 
 |---|---|
 | Downloading, turning off and removing | Use `Counter` |
 | A new version | Download `Counter`, quit, and run `scripts/run-dev.sh 0.0.2` |
-| A crash or a freeze | Use the buttons in `Trouble`, as in [Crashes and freezes](docs/crashes-and-freezes.md#testing-it) |
+| A crash or a freeze | Use the buttons in `Trouble`, as in [Crashes and freezes](docs/how-it-works/crashes-and-freezes.md#testing-it) |
 | A moon you are making | Follow [Try it in Orbit](docs/moons/build-a-moon.md#try-it-in-orbit) |
 
 Remove the sample moons when you finish, or they stay in your usual Orbit too.
@@ -148,4 +138,4 @@ The version is the first two numbers of `MARKETING_VERSION` in the project and t
 
 To publish a pre-release from `main`, open **Actions › Release › Run workflow** on GitHub. Its version ends in `-beta` and a number, such as `0.0.2-beta.1`. The catalog ignores pre-releases when it decides which moons this Orbit can run.
 
-The release needs the repository variable `ORBIT_CATALOG_KEY`. [The key](docs/catalog.md#the-key) explains both halves.
+The release needs the repository variable `ORBIT_CATALOG_KEY`. [The key](docs/how-it-works/catalog.md#the-key) explains both halves.

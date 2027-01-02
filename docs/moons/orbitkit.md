@@ -1,6 +1,6 @@
 # OrbitKit
 
-Status: planned, not built. Its place in the order of work is in the [roadmap](../roadmap.md).
+Status: planned, not built. Its place in the order of work is in the [roadmap](../project/roadmap.md).
 
 OrbitKit is the [moon contract](contract.md) as a dependency. Each release of Orbit offers it, and a moon adds it to its Xcode project in place of a copied `OrbitMoon.swift`.
 

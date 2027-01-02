@@ -36,7 +36,7 @@ sequenceDiagram
 
 ## What Orbit writes while it runs
 
-[`Session`](../Orbit/System/Session.swift) keeps a few small files in `~/Library/Application Support/Orbit/Session`. A normal quit deletes them, so what is there when Orbit opens tells how the last run ended.
+[`Session`](../../Orbit/System/Session.swift) keeps a few small files in `~/Library/Application Support/Orbit/Session`. A normal quit deletes them, so what is there when Orbit opens tells how the last run ended.
 
 | File | Content | Written |
 |---|---|---|
@@ -51,7 +51,7 @@ After a force quit, `events.log` and `images` are still there. Orbit treats it a
 
 ## Catch a crash
 
-Most crashes arrive as Unix signals. [`CrashMark.c`](../Orbit/System/CrashMark.c) handles six of them: `SIGSEGV`, `SIGBUS`, `SIGILL`, `SIGTRAP`, `SIGABRT` and `SIGFPE`. It is in C because very little is safe to do in a process that is already broken. Memory can't be allocated, which rules out most of Swift.
+Most crashes arrive as Unix signals. [`CrashMark.c`](../../Orbit/System/CrashMark.c) handles six of them: `SIGSEGV`, `SIGBUS`, `SIGILL`, `SIGTRAP`, `SIGABRT` and `SIGFPE`. It is in C because very little is safe to do in a process that is already broken. Memory can't be allocated, which rules out most of Swift.
 
 The handler takes the program counter and the link register, then follows the chain of frames on the thread's stack:
 
@@ -74,7 +74,7 @@ Objective-C exceptions have their own way in, `NSSetUncaughtExceptionHandler`, w
 
 ## Notice a freeze
 
-[`FreezeWatch`](../Orbit/System/FreezeWatch.swift) is a thread that asks the main thread for an answer every 2 seconds:
+[`FreezeWatch`](../../Orbit/System/FreezeWatch.swift) is a thread that asks the main thread for an answer every 2 seconds:
 
 ```swift
 DispatchQueue.main.async { answered.signal() }
@@ -102,7 +102,7 @@ Following only the busiest path keeps a moon that appears in a small part of the
 
 ## Reopen
 
-A process can't restart itself after it crashes. [`Relauncher`](../Orbit/System/Relauncher.swift) starts a small shell when Orbit opens, and keeps a pipe to it:
+A process can't restart itself after it crashes. [`Relauncher`](../../Orbit/System/Relauncher.swift) starts a small shell when Orbit opens, and keeps a pipe to it:
 
 ```sh
 read -r _; if [ -f "$1" ]; then exec open -n "$0" --args --after-crash;
@@ -117,7 +117,7 @@ After a crash, the new Orbit waits 60 seconds before it starts another shell. If
 
 ## Turn it off and clean up
 
-[`Recovery`](../Orbit/Domain/Recovery.swift) turns the record of the last run into a decision:
+[`Recovery`](../../Orbit/Domain/Recovery.swift) turns the record of the last run into a decision:
 
 ```swift
 static func after(_ run: LastRun, records: [MoonRecord]) -> Recovery {
@@ -132,15 +132,15 @@ The user sees "Orbit reopened after a problem and turned off Prism.", with the n
 
 ## Logs
 
-[`EventLog`](../Orbit/System/EventLog.swift) sends each event to three places: the Console app through `Logger`, with the subsystem `com.joaocasarin.orbit`; the Terminal, if Orbit was started there; and `events.log`. It replaces the home folder's path with `~`.
+[`EventLog`](../../Orbit/System/EventLog.swift) sends each event to three places: the Console app through `Logger`, with the subsystem `com.joaocasarin.orbit`; the Terminal, if Orbit was started there; and `events.log`. It replaces the home folder's path with `~`.
 
-After a crash or freeze, [`CrashLog`](../Orbit/System/CrashLog.swift) writes a file in `~/Library/Logs/Orbit` with the Mac's model, the versions, the installed moons, the suspect and the last events. After a freeze it also has the call graph. After a crash, Orbit waits up to 30 seconds for the report that macOS writes and adds it to the end. The 20 newest files are kept.
+After a crash or freeze, [`CrashLog`](../../Orbit/System/CrashLog.swift) writes a file in `~/Library/Logs/Orbit` with the Mac's model, the versions, the installed moons, the suspect and the last events. After a freeze it also has the call graph. After a crash, Orbit waits up to 30 seconds for the report that macOS writes and adds it to the end. The 20 newest files are kept.
 
 Nothing is sent anywhere. Apple's report includes identifiers of the device, so look through a file before sharing it.
 
 ## Testing it
 
-`scripts/run-dev.sh` serves the [`Trouble`](../Samples/Trouble/TroubleMoon.swift) moon, which has a button for each kind of problem:
+`scripts/run-dev.sh` serves the [`Trouble`](../../Samples/Trouble/TroubleMoon.swift) moon, which has a button for each kind of problem:
 
 | Button or switch | What it checks |
 |---|---|
@@ -150,4 +150,4 @@ Nothing is sent anywhere. Apple's report includes identifiers of the device, so 
 | Freeze | A blocked main thread. Wait 10 seconds and force quit |
 | Crash at start, Freeze at start | That a moon that breaks every time can't keep Orbit from opening |
 
-The tests can't crash the app they run in. [`SessionTests`](../OrbitTests/SessionTests.swift) write the files by hand and check who is named, and [`CrashLogTests`](../OrbitTests/CrashLogTests.swift) check the log. After changing `CrashMark.c` or `Relauncher.swift`, go through the table by hand too.
+The tests can't crash the app they run in. [`SessionTests`](../../OrbitTests/SessionTests.swift) write the files by hand and check who is named, and [`CrashLogTests`](../../OrbitTests/CrashLogTests.swift) check the log. After changing `CrashMark.c` or `Relauncher.swift`, go through the table by hand too.

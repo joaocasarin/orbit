@@ -26,9 +26,12 @@ Nothing is in progress.
 
 ## Next
 
+In no fixed order.
+
 | What | Why | Done when |
 |---|---|---|
-| [OrbitKit](moons/orbitkit.md), step 11 | Each moon copies the contract by hand, and nothing says which Orbit a copy came from | A moon adds Orbit's repository and a version in Xcode, and no longer has `OrbitMoon.swift` |
+| [Moons in a grid](build-plan.md#12-ring-or-grid), step 12 | The ring is the only layout up to 12 moons. Some people find a grid, with moons side by side and in rows, quicker to read | An item in the "…" menu of the main screen changes between the two, and Orbit remembers the choice |
+| [OrbitKit](../moons/orbitkit.md), step 11 | Each moon copies the contract by hand, and nothing says which Orbit a copy came from | A moon adds Orbit's repository and a version in Xcode, and no longer has `OrbitMoon.swift` |
 
 ## Later
 
@@ -36,9 +39,9 @@ In no fixed order.
 
 | What | Why | What it needs |
 |---|---|---|
-| Keyboard and VoiceOver on the ring | Arrows don't move between moons, and Esc doesn't go back | Focus on the ring and the grid, Esc, and notices read aloud |
+| Keyboard and VoiceOver on the ring | Arrows don't move between moons, and Esc doesn't go back | The behavior in [Design](design.md#keyboard-and-voiceover) |
 | macOS permissions for moons | A moon that needs the camera, the microphone or screen recording can't work today | Orbit has to declare each one. First decide if moons on disk must be checked again before they load, because a permission given to Orbit is given to every moon |
-| Things macOS allows once per app | Two moons can't both receive notification clicks | Orbit receives them and passes each to the right moon, through a new part of the [contract](moons/contract.md#changing-the-contract) |
+| Things macOS allows once per app | Two moons can't both receive notification clicks | Orbit receives them and passes each to the right moon, through a new part of the [contract](../moons/contract.md#changing-the-contract) |
 | A signing certificate | Each new Orbit needs **Open Anyway**, and macOS may ask for permissions again | Try one when the first moon needs a permission |
 
 These are out of scope for now, with no decision to build them: moons from other people in the published catalog, Orbit installing its own new versions, a moon's state in the menu-bar menu, and an uninstaller.

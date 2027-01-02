@@ -1,6 +1,6 @@
 # Running moons
 
-Orbit loads each moon's code into its own process with `Bundle`, from Foundation. This file follows a moon from the downloaded zip to its screen, and back to being turned off or removed. What a moon must have is in [the moon contract](moons/contract.md).
+Orbit loads each moon's code into its own process with `Bundle`, from Foundation. This file follows a moon from the downloaded zip to its screen, and back to being turned off or removed. What a moon must have is in [the moon contract](../moons/contract.md).
 
 ## Contents
 
@@ -28,7 +28,7 @@ flowchart TD
     Moon --> Host
 ```
 
-[`OrbitModel`](../Orbit/App/OrbitModel.swift) decides, and the other three don't know about each other. `MoonStore` never runs code, and `MoonRunner` never writes the list of moons.
+[`OrbitModel`](../../Orbit/App/OrbitModel.swift) decides, and the other three don't know about each other. `MoonStore` never runs code, and `MoonRunner` never writes the list of moons.
 
 ## Why moons run inside Orbit
 
@@ -54,7 +54,7 @@ Everything is in the user's Library, so replacing `Orbit.app` keeps it:
 ~/Library/Preferences/<ID>.plist             the moon's settings, host.defaults
 ```
 
-Each entry in `moons.json` is a [`MoonRecord`](../Orbit/Domain/MoonRecord.swift):
+Each entry in `moons.json` is a [`MoonRecord`](../../Orbit/Domain/MoonRecord.swift):
 
 ```swift
 struct MoonRecord: Codable, Identifiable, Equatable {
@@ -65,7 +65,7 @@ struct MoonRecord: Codable, Identifiable, Equatable {
 }
 ```
 
-[`MoonStore.install`](../Orbit/System/MoonStore.swift) unzips with `/usr/bin/ditto`, which keeps the bundle's signature and links intact:
+[`MoonStore.install`](../../Orbit/System/MoonStore.swift) unzips with `/usr/bin/ditto`, which keeps the bundle's signature and links intact:
 
 ```swift
 let ditto = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", archive.path, unzipped.path])
@@ -77,7 +77,7 @@ If `moons.json` is damaged or missing, the store rebuilds it from the `Moons` fo
 
 ## Load the code
 
-[`MoonRunner`](../Orbit/System/MoonRunner.swift) does this the first time a moon starts after Orbit opens. Before any code runs, it reads `Info.plist` and refuses a moon without a main class or with an unknown contract:
+[`MoonRunner`](../../Orbit/System/MoonRunner.swift) does this the first time a moon starts after Orbit opens. Before any code runs, it reads `Info.plist` and refuses a moon without a main class or with an unknown contract:
 
 ```swift
 guard bundle.object(forInfoDictionaryKey: "NSPrincipalClass") is String else { throw MoonError.noPrincipalClass }
@@ -101,7 +101,7 @@ Two build settings make the loading possible. Orbit isn't sandboxed, and the har
 
 ## Give the moon its place
 
-Orbit creates the moon with a [`MoonHost`](../Orbit/System/MoonHost.swift), which is all the moon gets from it:
+Orbit creates the moon with a [`MoonHost`](../../Orbit/System/MoonHost.swift), which is all the moon gets from it:
 
 ```swift
 init(id: String, folder: URL, log: @escaping (String) -> Void) {
@@ -124,7 +124,7 @@ defer { didRun() }
 
 ## Show its screen
 
-The moon returns an AppKit `NSViewController`, and Orbit's window is in SwiftUI. [`MoonView`](../Orbit/UI/MoonView.swift) joins them:
+The moon returns an AppKit `NSViewController`, and Orbit's window is in SwiftUI. [`MoonView`](../../Orbit/UI/MoonView.swift) joins them:
 
 ```swift
 private struct MoonController: NSViewControllerRepresentable {
@@ -181,7 +181,7 @@ In the last case Orbit shows the notice "Reopen Orbit to load it". The next time
 
 ## Testing it
 
-[`MoonRunnerTests`](../OrbitTests/MoonRunnerTests.swift) loads the real `Counter.moon` and `Trouble.moon`, built by the same project. Some tests copy `Counter`, change its `Info.plist` and sign it again, to check what Orbit refuses:
+[`MoonRunnerTests`](../../OrbitTests/MoonRunnerTests.swift) loads the real `Counter.moon` and `Trouble.moon`, built by the same project. Some tests copy `Counter`, change its `Info.plist` and sign it again, to check what Orbit refuses:
 
 ```swift
 @Test func anUnknownContractThrows() throws {
@@ -194,4 +194,4 @@ In the last case Orbit shows the notice "Reopen Orbit to load it". The next time
 }
 ```
 
-[`MoonStoreTests`](../OrbitTests/MoonStoreTests.swift) covers the disk, including lists that can't be saved and removals that fail halfway.
+[`MoonStoreTests`](../../OrbitTests/MoonStoreTests.swift) covers the disk, including lists that can't be saved and removals that fail halfway.
