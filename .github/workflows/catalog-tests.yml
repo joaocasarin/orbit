@@ -1,0 +1,35 @@
+name: Catalog tests
+
+on:
+  push:
+    branches: [main]
+    paths: &catalog
+      - scripts/catalog.sh
+      - scripts/test-catalog.sh
+      # The tests pack this sample.
+      - "Samples/Counter/**"
+      - .gitattributes
+      - .github/workflows/catalog-tests.yml
+  pull_request:
+    branches: [main]
+    paths: *catalog
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to the same branch makes the older run pointless.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  catalog:
+    # The catalog is signed on Linux, so its script is tested there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the catalog script
+        run: scripts/test-catalog.sh
