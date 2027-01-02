@@ -11,8 +11,10 @@ You pick the moons you want from a list. A moon opens in Orbit's window and work
 ## Contents
 
 - [Install](#install)
-- [Run in Xcode](#run-in-xcode)
+- [How it works](#how-it-works)
+- [Develop](#develop)
 - [Build a moon](#build-a-moon)
+- [Documentation](#documentation)
 - [License](#license)
 
 ## Install
@@ -35,31 +37,38 @@ Moons only work while Orbit is running. To have them back after a restart, open 
 
 To install a newer version, quit Orbit and drag the new one over the old one. Your moons and settings stay.
 
-## Run in Xcode
+## How it works
 
-You need a Mac with Apple silicon, macOS 15 or later, and Xcode 27.3 or later.
+Each moon is a small macOS bundle. Orbit downloads it from a signed list, loads its code into its own process and shows its screen below Orbit's header. If a moon crashes, Orbit opens again without it and tells you which one it was.
 
-1. Open `Orbit.xcodeproj` in Xcode.
-2. Select the **Orbit** scheme and the **My Mac** destination.
-3. Press `Cmd+R`.
+[Running moons](docs/running-moons.md) and [Crashes and freezes](docs/crashes-and-freezes.md) explain this with the code.
 
-Only one copy of Orbit runs at a time. Quit any open copy before you press `Cmd+R`, or that copy will show up instead of your build.
+## Develop
 
-A build from Xcode looks for moons on your own Mac, so **Find Moons** shows an error when nothing is being served there. To try Orbit with two sample moons, quit it and run this in Terminal, from the project's folder:
+You need a Mac with Apple silicon, macOS 15 or later, and Xcode 27.3 or later. Open `Orbit.xcodeproj`, select the **Orbit** scheme and the **My Mac** destination, and press `Cmd+R`. Quit any open copy of Orbit first, because only one runs at a time.
 
-```bash
-scripts/run-dev.sh
-```
-
-The script builds Orbit and the samples, serves a test list of moons and opens Orbit. It uses the same moons and settings as an installed Orbit.
-
-To run the tests, press `Cmd+U`.
+[Developing Orbit](DEVELOP.md) covers the code, a development build with two sample moons, the tests and releases.
 
 ## Build a moon
 
-A moon is a small macOS bundle with its own Xcode project. [DEVELOP.md](DEVELOP.md) explains what Orbit expects from it, with a complete example and the steps to try it on your Mac.
+A moon has its own Xcode project and its own releases. [Build a moon](docs/moons/build-a-moon.md) makes one from zero, and [The moon contract](docs/moons/contract.md) says what Orbit expects from it.
 
-The Orbit published here downloads only the moons in its author's catalog. Orbit is open source, so you can also build one that trusts your own catalog. [DEVELOP.md](DEVELOP.md#your-own-orbit) covers that too.
+The Orbit published here downloads only the moons in its author's catalog. Orbit is open source, so you can also build [one that trusts your own catalog](docs/moons/own-orbit.md).
+
+## Documentation
+
+| Document | What it has |
+|---|---|
+| [Specification](docs/spec.md) | What Orbit must do, and its limits |
+| [Build plan](docs/build-plan.md) | The steps that lead to a working Orbit |
+| [Roadmap](docs/roadmap.md) | What is done, what comes next and known problems |
+| [Developing Orbit](DEVELOP.md) | How to run, change, test and release it with Xcode |
+| [Running moons](docs/running-moons.md) | How Orbit loads, shows, turns off and replaces a moon |
+| [Crashes and freezes](docs/crashes-and-freezes.md) | How Orbit finds the moon that broke it, and reopens |
+| [Window and menu bar](docs/window-and-menu-bar.md) | The menu, the Dock icon, the window and Open at Login |
+| [Catalog](docs/catalog.md) | How moons are listed, signed, downloaded and published |
+| [Design](docs/design.md) | Sizes, colors and text styles |
+| [Moons](docs/moons/README.md) | The contract, how to build a moon, and the plan for OrbitKit |
 
 ## License
 
